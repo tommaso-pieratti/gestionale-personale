@@ -1,18 +1,12 @@
-
 <div class="dashboard-container">
-
   <section class="dashboard-intro">
     <h1>Le tue sezioni</h1>
-    <p>
-      Seleziona il modulo che desideri utilizzare.
-    </p>
+    <p>Seleziona il modulo che desideri utilizzare.</p>
   </section>
 
   <section class="modules-grid">
-
     <!-- MODULO FINANZE -->
     <p-card styleClass="module-card">
-
       <ng-template pTemplate="header">
         <div class="module-banner">
           <i class="pi pi-wallet"></i>
@@ -22,22 +16,21 @@
       <h2>Finanze</h2>
 
       <p>
-        Gestisci il tuo conto personale, le entrate,
-        le uscite, i movimenti e i tuoi salvadanai.
+        Gestisci il tuo conto personale, le entrate, le uscite, i movimenti e i
+        tuoi salvadanai.
       </p>
 
       <p-button
         label="Apri Finanze"
         icon="pi pi-arrow-right"
         iconPos="right"
-        (onClick)="apriFinanze()">
+        (onClick)="apriFinanze()"
+      >
       </p-button>
-
     </p-card>
 
     <!-- MODULO CARBURANTE -->
     <p-card styleClass="module-card">
-
       <ng-template pTemplate="header">
         <div class="module-banner">
           <i class="pi pi-car"></i>
@@ -47,42 +40,38 @@
       <h2>Carburante</h2>
 
       <p>
-        Gestisci le tue auto, registra i rifornimenti
-        e consulta il totale delle spese e dei litri.
+        Gestisci le tue auto, registra i rifornimenti e consulta il totale delle
+        spese e dei litri.
       </p>
 
       <p-button
         label="Apri Carburante"
         icon="pi pi-arrow-right"
         iconPos="right"
-        (onClick)="apriCarburante()">
+        (onClick)="apriCarburante()"
+      >
       </p-button>
-
     </p-card>
 
-    <!-- MODULO LAVORO AT -->
+    <!-- MODULO LOG -->
     <p-card styleClass="module-card">
-
       <ng-template pTemplate="header">
         <div class="module-banner">
-          <i class="pi pi-briefcase"></i>
+          <i class="pi pi-list"></i>
         </div>
       </ng-template>
 
-      <h2>Lavoro AT</h2>
+      <h2>Log</h2>
 
-      <p>
-        Accedi alla sezione dedicata alla gestione
-        della tua attività lavorativa.
-      </p>
+      <p>Consulta lo storico delle azioni da Telegram e dal gestionale.</p>
 
       <p-button
-        label="Apri Lavoro AT"
+        label="Apri Log"
         icon="pi pi-arrow-right"
         iconPos="right"
-        (onClick)="apriLavoroAt()">
+        (onClick)="apriLog()"
+      >
       </p-button>
-
     </p-card>
 
     <!-- MODULO ARCHIVIO DOCUMENTI -->
@@ -92,31 +81,12 @@
       </ng-template>
       <h2>Archivio Documenti</h2>
       <p>Conserva fotografie e PDF cifrati, protetti da password.</p>
-      <p-button label="Apri Archivio" icon="pi pi-arrow-right" iconPos="right" (onClick)="apriArchivioDocumenti()"></p-button>
+      <p-button
+        label="Apri Archivio"
+        icon="pi pi-arrow-right"
+        iconPos="right"
+        (onClick)="apriArchivioDocumenti()"
+      ></p-button>
     </p-card>
-
-    <!-- MODULI FUTURI -->
-    <p-card styleClass="module-card">
-
-      <ng-template pTemplate="header">
-        <div class="module-banner future-banner">
-          <i class="pi pi-plus"></i>
-        </div>
-      </ng-template>
-
-      <h2>Nuovi moduli</h2>
-
-      <p>
-        Qui potrai aggiungere altre funzionalità
-        del tuo gestionale personale.
-      </p>
-
-      <span class="coming-soon">
-        Prossimamente
-      </span>
-
-    </p-card>
-
   </section>
-
 </div>

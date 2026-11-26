@@ -1,4 +1,3 @@
-
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 
@@ -8,16 +7,27 @@ import { SalvadanaiComponent } from './pages/salvadanai/salvadanai.component';
 const routes: Routes = [
   {
     path: '',
-    component: FinanzeHomeComponent
+    pathMatch: 'full',
+    component: FinanzeHomeComponent,
+  },
+  {
+    path: 'riepilogo',
+    component: FinanzeHomeComponent,
+    data: { scheda: 'riepilogo' },
+  },
+  {
+    path: 'movimenti',
+    component: FinanzeHomeComponent,
+    data: { scheda: 'movimenti' },
   },
   {
     path: 'salvadanai',
-    component: SalvadanaiComponent
-  }
+    component: SalvadanaiComponent,
+  },
 ];
 
 @NgModule({
   imports: [RouterModule.forChild(routes)],
-  exports: [RouterModule]
+  exports: [RouterModule],
 })
 export class FinanzeRoutingModule {}

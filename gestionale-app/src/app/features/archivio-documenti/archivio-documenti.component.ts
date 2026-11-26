@@ -1,3 +1,4 @@
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   Component,
@@ -6,20 +7,17 @@ import {
   AfterViewInit,
   ElementRef,
   QueryList,
-  ViewChildren
+  ViewChildren,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  DomSanitizer,
-  SafeResourceUrl
-} from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom, Subscription } from 'rxjs';
 
 import {
   ArchivioApiService,
   ArchivioDocumento,
   ArchivioCartella,
-  CategoriaArchivio
+  CategoriaArchivio,
 } from './services/archivio-api.service';
 
 interface CartellaLocale {
@@ -37,11 +35,11 @@ interface OrganizzazioneLocale {
 @Component({
   selector: 'app-archivio-documenti',
   templateUrl: './archivio-documenti.component.html',
-  styleUrls: ['./archivio-documenti.component.scss']
+  styleUrls: ['./archivio-documenti.component.scss'],
 })
 export class ArchivioDocumentiComponent
-  implements OnInit, AfterViewInit, OnDestroy {
-
+  implements OnInit, AfterViewInit, OnDestroy
+{
   @ViewChildren('miniaturaElemento')
   private miniatureElementi!: QueryList<ElementRef<HTMLElement>>;
 
@@ -56,9 +54,6 @@ export class ArchivioDocumentiComponent
   private generazioneMiniature = 0;
   private miniatureSubscriptions = new Set<Subscription>();
 
-  password = '';
-  mostraPassword = false;
-
   documenti: ArchivioDocumento[] = [];
   cartelle: ArchivioCartella[] = [];
 
@@ -69,19 +64,31 @@ export class ArchivioDocumentiComponent
   messaggio = '';
 
   categoria: CategoriaArchivio = 'pdf';
+  categoriaTelegramAperta = false;
+  documentoInModifica: string | null = null;
+  nuovoNomeDocumento = '';
+  nuovaCartellaDocumento = '';
+  anteprimaZip: { files: string[]; total: number; hasNext: boolean } | null =
+    null;
+  paginaZip = 0;
+  private documentoZip: ArchivioDocumento | null = null;
+  private richiestaAnteprima?: Subscription;
   cartellaApertaId: string | null = null;
 
   ricerca = '';
   trascinamentoAttivo = false;
 
-  mostraFormCartella = false;
   nomeNuovaCartella = '';
 
   cartellaInModificaId: string | null = null;
   nomeCartellaInModifica = '';
 
   mostraSelezioneCartella = false;
-  fileDaCaricare: File | null = null;
+  fileDaCaricare: File[] = [];
+  private readonly ordineNomi = new Intl.Collator('it', {
+    numeric: true,
+    sensitivity: 'base',
+  });
   cartellaDestinazioneId = '';
 
   anteprimaUrl: SafeResourceUrl | null = null;
@@ -89,44 +96,54 @@ export class ArchivioDocumentiComponent
   anteprimaTipo = '';
 
   private objectUrl: string | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private ultimaAttivita = Date.now();
 
-  private readonly storageKey =
-    'gestionale_archivio_organizzazione_v1';
+  private readonly storageKey = 'gestionale_archivio_organizzazione_v1';
 
-  private readonly migrazioneKey =
-    'gestionale_archivio_migrazione_db_v1';
+  private readonly migrazioneKey = 'gestionale_archivio_migrazione_db_v1';
 
   private aggiornamentoInCorso = false;
+  private routeChanges?: Subscription;
   private distrutto = false;
 
   constructor(
     public readonly api: ArchivioApiService,
-    private readonly sanitizer: DomSanitizer
+    private readonly sanitizer: DomSanitizer,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
-    this.timer = setInterval(() => {
-      if (
-        this.api.autenticato &&
-        Date.now() - this.ultimaAttivita > 15 * 60 * 1000
-      ) {
-        this.blocca(
-          'Sessione scaduta. Inserisci nuovamente la password.'
-        );
-      }
-    }, 10000);
+    this.routeChanges = this.route.paramMap.subscribe((params) => {
+      const categoria = params.get('categoria');
+      const valida =
+        categoria === 'foto' || categoria === 'pdf' || categoria === 'zip';
+      const nuovaCategoria = valida ? categoria : 'pdf';
+      const cartella = valida ? params.get('cartellaId') : null;
 
-    if (this.api.autenticato) {
-      this.aggiorna();
-    }
+      this.categoriaTelegramAperta = valida;
+      if (
+        this.categoria === nuovaCategoria &&
+        this.cartellaApertaId === cartella
+      )
+        return;
+      this.liberaMiniature();
+      this.chiudiAnteprima();
+      this.annullaCaricamento();
+      this.annullaModificaCartella();
+      this.documentoInModifica = null;
+      this.ricerca = '';
+      this.errore = '';
+      this.messaggio = '';
+      this.categoria = nuovaCategoria;
+      this.cartellaApertaId = cartella;
+    });
+    void this.aggiorna();
   }
 
   ngAfterViewInit(): void {
     if (typeof IntersectionObserver !== 'undefined') {
       this.osservatoreMiniature = new IntersectionObserver(
-        entries => {
+        (entries) => {
           for (const entry of entries) {
             if (!entry.isIntersecting) continue;
             const id = (entry.target as HTMLElement).dataset['miniaturaId'];
@@ -134,23 +151,24 @@ export class ArchivioDocumentiComponent
             this.osservatoreMiniature?.unobserve(entry.target);
           }
         },
-        { rootMargin: '180px 0px', threshold: 0.01 }
+        { rootMargin: '180px 0px', threshold: 0.01 },
       );
     }
 
-    this.miniatureChanges = this.miniatureElementi.changes.subscribe(
-      () => this.osservaMiniature()
+    this.miniatureChanges = this.miniatureElementi.changes.subscribe(() =>
+      this.osservaMiniature(),
     );
     this.osservaMiniature();
   }
 
   private osservaMiniature(): void {
-    if (!this.api.autenticato || this.distrutto) return;
+    if (this.distrutto) return;
     this.osservatoreMiniature?.disconnect();
     if (!this.miniatureElementi) return;
     for (const elemento of this.miniatureElementi.toArray()) {
       const id = elemento.nativeElement.dataset['miniaturaId'];
-      if (!id || this.miniatureUrl[id] || this.miniatureRichieste.has(id)) continue;
+      if (!id || this.miniatureUrl[id] || this.miniatureRichieste.has(id))
+        continue;
       if (this.osservatoreMiniature) {
         this.osservatoreMiniature.observe(elemento.nativeElement);
       } else {
@@ -160,32 +178,39 @@ export class ArchivioDocumentiComponent
   }
 
   private accodaMiniatura(id: string): void {
-    if (!this.api.autenticato || this.distrutto ||
-        this.miniatureUrl[id] || this.miniatureRichieste.has(id)) return;
+    if (
+      this.distrutto ||
+      this.miniatureUrl[id] ||
+      this.miniatureRichieste.has(id)
+    )
+      return;
     this.miniatureRichieste.add(id);
     this.miniatureCoda.push(id);
     this.avviaMiniature();
   }
 
   private avviaMiniature(): void {
-    while (this.miniatureAttive < this.massimoMiniatureParallele &&
-           this.miniatureCoda.length && this.api.autenticato && !this.distrutto) {
+    while (
+      this.miniatureAttive < this.massimoMiniatureParallele &&
+      this.miniatureCoda.length &&
+      !this.distrutto
+    ) {
       const id = this.miniatureCoda.shift()!;
       const generazione = this.generazioneMiniature;
       this.miniatureAttive++;
-      const subscription = this.api.miniatura(id).subscribe({
-        next: blob => {
-          if (generazione !== this.generazioneMiniature || !this.api.autenticato) return;
+      const subscription = this.api.miniatura(id, this.categoria).subscribe({
+        next: (blob) => {
+          if (generazione !== this.generazioneMiniature) return;
           this.miniatureUrl = {
             ...this.miniatureUrl,
-            [id]: URL.createObjectURL(blob)
+            [id]: URL.createObjectURL(blob),
           };
         },
         error: () => {
           // Mantiene l'icona per le immagini non supportate.
           termina();
         },
-        complete: () => termina()
+        complete: () => termina(),
       });
       const termina = () => {
         this.miniatureSubscriptions.delete(subscription);
@@ -200,9 +225,11 @@ export class ArchivioDocumentiComponent
   private liberaMiniature(): void {
     this.generazioneMiniature++;
     this.osservatoreMiniature?.disconnect();
-    for (const subscription of this.miniatureSubscriptions) subscription.unsubscribe();
+    for (const subscription of this.miniatureSubscriptions)
+      subscription.unsubscribe();
     this.miniatureSubscriptions.clear();
-    for (const url of Object.values(this.miniatureUrl)) URL.revokeObjectURL(url);
+    for (const url of Object.values(this.miniatureUrl))
+      URL.revokeObjectURL(url);
     this.miniatureUrl = {};
     this.miniatureRichieste.clear();
     this.miniatureCoda = [];
@@ -212,11 +239,8 @@ export class ArchivioDocumentiComponent
   ngOnDestroy(): void {
     this.distrutto = true;
 
-    if (this.timer) {
-      clearInterval(this.timer);
-    }
-
     this.chiudiAnteprima();
+    this.routeChanges?.unsubscribe();
     this.miniatureChanges?.unsubscribe();
     this.liberaMiniature();
     this.osservatoreMiniature?.disconnect();
@@ -246,62 +270,64 @@ export class ArchivioDocumentiComponent
 
   get cartelleCategoria(): ArchivioCartella[] {
     return this.cartelle
-      .filter(cartella => cartella.categoria === this.categoria)
+      .filter((cartella) => cartella.categoria === this.categoria)
       .sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
   }
 
   get cartellaAperta(): ArchivioCartella | undefined {
     return this.cartelle.find(
-      cartella => cartella.id === this.cartellaApertaId
+      (cartella) => cartella.id === this.cartellaApertaId,
     );
   }
 
   get documentiCategoria(): ArchivioDocumento[] {
     return this.documenti.filter(
-      doc => this.categoriaDocumento(doc) === this.categoria
+      (doc) => this.categoriaDocumento(doc) === this.categoria,
     );
   }
 
   get documentiVisibili(): ArchivioDocumento[] {
     const testo = this.ricerca.trim().toLowerCase();
 
-    return this.documentiCategoria.filter(doc => {
-      const cartellaId = doc.cartellaId || null;
+    return this.documentiCategoria
+      .filter((doc) => {
+        const cartellaId = doc.cartellaId || null;
 
-      const posizioneCorretta =
-        this.cartellaApertaId === null
-          ? cartellaId === null
-          : cartellaId === this.cartellaApertaId;
+        const posizioneCorretta =
+          this.cartellaApertaId === null
+            ? cartellaId === null
+            : cartellaId === this.cartellaApertaId;
 
-      const nomeCorretto =
-        !testo ||
-        doc.nomeOriginale.toLowerCase().includes(testo);
+        const nomeCorretto =
+          !testo || doc.nomeOriginale.toLowerCase().includes(testo);
 
-      return posizioneCorretta && nomeCorretto;
-    });
+        return posizioneCorretta && nomeCorretto;
+      })
+      .sort((a, b) =>
+        this.categoria === 'pdf'
+          ? this.ordineNomi.compare(a.nomeOriginale, b.nomeOriginale)
+          : b.creatoIl.localeCompare(a.creatoIl) ||
+            this.ordineNomi.compare(b.id, a.id),
+      );
   }
 
   get totalePdf(): number {
-    return this.documenti.filter(
-      doc => doc.mimeType === 'application/pdf'
-    ).length;
+    return this.documenti.filter((doc) => doc.mimeType === 'application/pdf')
+      .length;
   }
 
   get totaleFoto(): number {
-    return this.documenti.filter(
-      doc => doc.mimeType.startsWith('image/')
-    ).length;
+    return this.documenti.filter((doc) => doc.mimeType.startsWith('image/'))
+      .length;
   }
 
   get totaleZip(): number {
     return this.documenti.filter(
-      doc => this.categoriaDocumento(doc) === 'zip'
+      (doc) => this.categoriaDocumento(doc) === 'zip',
     ).length;
   }
 
-  private categoriaDocumento(
-    doc: ArchivioDocumento
-  ): CategoriaArchivio {
+  private categoriaDocumento(doc: ArchivioDocumento): CategoriaArchivio {
     if (doc.mimeType === 'application/pdf') {
       return 'pdf';
     }
@@ -313,18 +339,13 @@ export class ArchivioDocumentiComponent
     return 'zip';
   }
 
-  private attivita(): void {
-    this.ultimaAttivita = Date.now();
-  }
-
   private erroreApi(error: unknown): void {
-    if (
-      error instanceof HttpErrorResponse &&
-      error.status === 401
-    ) {
-      this.blocca(
-        'Sessione scaduta o accesso non autorizzato.'
-      );
+    if (error instanceof HttpErrorResponse && error.status === 401) {
+      if (this.api.sessioneTelegram) {
+        this.errore = 'Sessione scaduta. Riapri App dalla chat di TimmiaBot.';
+        return;
+      }
+      this.errore = 'Sessione scaduta o accesso non autorizzato.';
       return;
     }
 
@@ -350,101 +371,35 @@ export class ArchivioDocumentiComponent
     this.errore = 'Operazione non riuscita.';
   }
 
-  accedi(): void {
-    if (!this.password || this.occupato) {
-      return;
-    }
-
-    this.occupato = true;
-    this.errore = '';
-    this.messaggio = '';
-
-    this.api.login(this.password).subscribe({
-      next: () => {
-        this.password = '';
-        this.occupato = false;
-        this.attivita();
-        this.aggiorna();
-      },
-      error: error => {
-        this.password = '';
-        this.occupato = false;
-        this.erroreApi(error);
-      }
-    });
-  }
-
-  blocca(avviso = ''): void {
-    this.api.blocca();
-    this.liberaMiniature();
-
-    this.documenti = [];
-    this.cartelle = [];
-    this.password = '';
-    this.ricerca = '';
-
-    this.cartellaApertaId = null;
-    this.mostraFormCartella = false;
-    this.nomeNuovaCartella = '';
-
-    this.annullaModificaCartella();
-
-    this.mostraSelezioneCartella = false;
-    this.fileDaCaricare = null;
-    this.cartellaDestinazioneId = '';
-
-    this.chiudiAnteprima();
-
-    this.errore = avviso;
-    this.messaggio = '';
-    this.occupato = false;
-    this.caricamento = false;
-  }
-
-  esci(): void {
-    this.api.logout().subscribe({
-      error: () => {}
-    });
-
-    this.blocca();
-  }
-
   async aggiorna(): Promise<void> {
-    if (
-      !this.api.autenticato ||
-      this.aggiornamentoInCorso
-    ) {
+    if (this.aggiornamentoInCorso) {
       return;
     }
 
     this.aggiornamentoInCorso = true;
     this.caricamento = true;
     this.errore = '';
-    this.attivita();
 
     try {
       let [documenti, cartelle] = await Promise.all([
         firstValueFrom(this.api.elenco()),
-        firstValueFrom(this.api.elencoCartelle())
+        firstValueFrom(this.api.elencoCartelle()),
       ]);
 
-      if (!this.api.autenticato || this.distrutto) {
+      if (this.distrutto) {
         return;
       }
 
-      const migrato = await this.migraOrganizzazioneLocale(
-        documenti,
-        cartelle
-      );
+      const migrato = await this.migraOrganizzazioneLocale(documenti, cartelle);
 
       if (migrato) {
         [documenti, cartelle] = await Promise.all([
           firstValueFrom(this.api.elenco()),
-          firstValueFrom(this.api.elencoCartelle())
+          firstValueFrom(this.api.elencoCartelle()),
         ]);
       }
 
-      if (!this.api.autenticato || this.distrutto) {
+      if (this.distrutto) {
         return;
       }
 
@@ -454,10 +409,17 @@ export class ArchivioDocumentiComponent
       if (
         this.cartellaApertaId &&
         !this.cartelle.some(
-          cartella => cartella.id === this.cartellaApertaId
+          (cartella) =>
+            cartella.id === this.cartellaApertaId &&
+            cartella.categoria === this.categoria,
         )
       ) {
         this.cartellaApertaId = null;
+        if (this.api.sessioneTelegram) {
+          void this.router.navigate(['/archivio-documenti', this.categoria], {
+            replaceUrl: true,
+          });
+        }
       }
     } catch (error) {
       this.erroreApi(error);
@@ -471,9 +433,7 @@ export class ArchivioDocumentiComponent
   // MIGRAZIONE DAL LOCALSTORAGE A MARIADB
   // ==========================================================
 
-  private leggiOrganizzazioneLocale():
-    OrganizzazioneLocale | null {
-
+  private leggiOrganizzazioneLocale(): OrganizzazioneLocale | null {
     try {
       const salvato = localStorage.getItem(this.storageKey);
 
@@ -508,15 +468,13 @@ export class ArchivioDocumentiComponent
         cartelle.push({
           id: elemento.id,
           nome: elemento.nome,
-          categoria: elemento.categoria
+          categoria: elemento.categoria,
         });
       }
 
       const assegnazioni: Record<string, string> = {};
 
-      for (const [id, cartellaId] of Object.entries(
-        dati.assegnazioni
-      )) {
+      for (const [id, cartellaId] of Object.entries(dati.assegnazioni)) {
         if (typeof cartellaId !== 'string') {
           throw new Error('Assegnazione locale non valida');
         }
@@ -528,18 +486,16 @@ export class ArchivioDocumentiComponent
     } catch {
       throw new Error(
         'I dati delle vecchie cartelle nel browser non sono leggibili. ' +
-        'Non sono stati cancellati: verifica il localStorage.'
+          'Non sono stati cancellati: verifica il localStorage.',
       );
     }
   }
 
   private async migraOrganizzazioneLocale(
     documenti: ArchivioDocumento[],
-    cartelleServer: ArchivioCartella[]
+    cartelleServer: ArchivioCartella[],
   ): Promise<boolean> {
-    if (
-      localStorage.getItem(this.migrazioneKey) === 'completata'
-    ) {
+    if (localStorage.getItem(this.migrazioneKey) === 'completata') {
       return false;
     }
 
@@ -564,24 +520,19 @@ export class ArchivioDocumentiComponent
     // vengono riconosciute dal nome e dalla categoria.
     for (const locale of dati.cartelle) {
       if (!locale.nome.trim()) {
-        throw new Error(
-          'Una vecchia cartella non ha un nome valido.'
-        );
+        throw new Error('Una vecchia cartella non ha un nome valido.');
       }
 
       let remota = cartelleDisponibili.find(
-        cartella =>
+        (cartella) =>
           cartella.categoria === locale.categoria &&
           cartella.nome.trim().toLowerCase() ===
-            locale.nome.trim().toLowerCase()
+            locale.nome.trim().toLowerCase(),
       );
 
       if (!remota) {
         remota = await firstValueFrom(
-          this.api.creaCartella(
-            locale.nome.trim(),
-            locale.categoria
-          )
+          this.api.creaCartella(locale.nome.trim(), locale.categoria),
         );
 
         cartelleDisponibili.push(remota);
@@ -591,15 +542,15 @@ export class ArchivioDocumentiComponent
     }
 
     const documentiPerId = new Map(
-      documenti.map(doc => [String(doc.id), doc])
+      documenti.map((doc) => [String(doc.id), doc]),
     );
 
     // Riporta nel database le assegnazioni dei documenti.
     // Se un documento ha già una cartella sul server,
     // non sovrascrive la scelta fatta da altri dispositivi.
-    for (const [documentoId, vecchiaCartellaId]
-      of Object.entries(dati.assegnazioni)) {
-
+    for (const [documentoId, vecchiaCartellaId] of Object.entries(
+      dati.assegnazioni,
+    )) {
       const documento = documentiPerId.get(documentoId);
 
       if (!documento) {
@@ -607,17 +558,16 @@ export class ArchivioDocumentiComponent
         continue;
       }
 
-      const nuovaCartellaId =
-        corrispondenze.get(vecchiaCartellaId);
+      const nuovaCartellaId = corrispondenze.get(vecchiaCartellaId);
 
       if (!nuovaCartellaId) {
         throw new Error(
-          'Una vecchia assegnazione fa riferimento a una cartella mancante.'
+          'Una vecchia assegnazione fa riferimento a una cartella mancante.',
         );
       }
 
       const cartella = cartelleDisponibili.find(
-        elemento => elemento.id === nuovaCartellaId
+        (elemento) => elemento.id === nuovaCartellaId,
       );
 
       if (
@@ -625,7 +575,7 @@ export class ArchivioDocumentiComponent
         cartella.categoria !== this.categoriaDocumento(documento)
       ) {
         throw new Error(
-          'Una vecchia assegnazione non è compatibile con il tipo di documento.'
+          'Una vecchia assegnazione non è compatibile con il tipo di documento.',
         );
       }
 
@@ -634,10 +584,7 @@ export class ArchivioDocumentiComponent
       }
 
       const aggiornato = await firstValueFrom(
-        this.api.spostaDocumento(
-          documentoId,
-          nuovaCartellaId
-        )
+        this.api.spostaDocumento(documentoId, nuovaCartellaId),
       );
 
       documentiPerId.set(documentoId, aggiornato);
@@ -646,10 +593,7 @@ export class ArchivioDocumentiComponent
     // Solo dopo aver completato tutte le operazioni
     // contrassegna la migrazione come terminata.
     // La copia originale NON viene eliminata.
-    localStorage.setItem(
-      this.migrazioneKey,
-      'completata'
-    );
+    localStorage.setItem(this.migrazioneKey, 'completata');
 
     this.messaggio =
       'Cartelle locali trasferite nel database. ' +
@@ -663,21 +607,59 @@ export class ArchivioDocumentiComponent
   // ==========================================================
 
   cambiaCategoria(categoria: CategoriaArchivio): void {
-    this.liberaMiniature();
-    this.categoria = categoria;
-    this.cartellaApertaId = null;
-    this.ricerca = '';
+    void this.router.navigate(['/archivio-documenti', categoria]);
+  }
 
-    this.annullaNuovaCartella();
-    this.annullaModificaCartella();
-
-    this.mostraSelezioneCartella = false;
-    this.fileDaCaricare = null;
-
+  modificaDocumento(doc: ArchivioDocumento, dialog: HTMLDialogElement): void {
+    if (this.occupato) return;
+    this.documentoInModifica = doc.id;
+    this.nuovoNomeDocumento = doc.nomeOriginale;
+    this.nuovaCartellaDocumento = doc.cartellaId || '';
     this.errore = '';
-    this.messaggio = '';
+    dialog.showModal();
+  }
 
-    this.attivita();
+  async salvaDocumento(dialog: HTMLDialogElement): Promise<void> {
+    const doc = this.documenti.find(
+      (file) => file.id === this.documentoInModifica,
+    );
+    const nome = this.nuovoNomeDocumento.trim();
+    if (!doc || !nome || this.occupato) return;
+    const cartella = this.nuovaCartellaDocumento || null;
+    if (
+      cartella &&
+      !this.cartelleCategoria.some((item) => item.id === cartella)
+    ) {
+      this.errore = 'Cartella di destinazione non valida.';
+      return;
+    }
+
+    this.occupato = true;
+    this.errore = '';
+    try {
+      if (doc.nomeOriginale !== nome) {
+        const aggiornato = await firstValueFrom(
+          this.api.rinominaDocumento(doc.id, nome),
+        );
+        this.documenti = this.documenti.map((file) =>
+          file.id === doc.id ? aggiornato : file,
+        );
+      }
+      if ((doc.cartellaId || null) !== cartella) {
+        const aggiornato = await firstValueFrom(
+          this.api.spostaDocumento(doc.id, cartella),
+        );
+        this.documenti = this.documenti.map((file) =>
+          file.id === doc.id ? aggiornato : file,
+        );
+      }
+      this.messaggio = 'Modifiche salvate.';
+      dialog.close();
+    } catch (error) {
+      this.erroreApi(error);
+    } finally {
+      this.occupato = false;
+    }
   }
 
   apriCartella(cartella: ArchivioCartella): void {
@@ -685,28 +667,27 @@ export class ArchivioDocumentiComponent
       return;
     }
 
-    this.cartellaApertaId = cartella.id;
-    this.ricerca = '';
-    this.attivita();
+    void this.router.navigate([
+      '/archivio-documenti',
+      this.categoria,
+      'cartella',
+      cartella.id,
+    ]);
   }
 
   tornaAlleCartelle(): void {
-    this.cartellaApertaId = null;
-    this.ricerca = '';
-    this.attivita();
+    void this.router.navigate(['/archivio-documenti', this.categoria]);
   }
 
   numeroFileCartella(cartellaId: string): number {
-    return this.documenti.filter(
-      doc => doc.cartellaId === cartellaId
-    ).length;
+    return this.documenti.filter((doc) => doc.cartellaId === cartellaId).length;
   }
 
   // ==========================================================
   // GESTIONE CARTELLE
   // ==========================================================
 
-  nuovaCartella(): void {
+  nuovaCartella(dialog: HTMLDialogElement): void {
     if (this.occupato || this.caricamento) {
       return;
     }
@@ -714,16 +695,11 @@ export class ArchivioDocumentiComponent
     this.annullaModificaCartella();
 
     this.nomeNuovaCartella = '';
-    this.mostraFormCartella = true;
     this.errore = '';
+    dialog.showModal();
   }
 
-  annullaNuovaCartella(): void {
-    this.mostraFormCartella = false;
-    this.nomeNuovaCartella = '';
-  }
-
-  creaCartella(): void {
+  creaCartella(dialog: HTMLDialogElement): void {
     if (this.occupato || this.caricamento) {
       return;
     }
@@ -731,19 +707,16 @@ export class ArchivioDocumentiComponent
     const nome = this.nomeNuovaCartella.trim();
 
     if (!nome || nome.length > 80) {
-      this.errore =
-        'Inserisci un nome da 1 a 80 caratteri.';
+      this.errore = 'Inserisci un nome da 1 a 80 caratteri.';
       return;
     }
 
     const duplicato = this.cartelleCategoria.some(
-      cartella =>
-        cartella.nome.toLowerCase() === nome.toLowerCase()
+      (cartella) => cartella.nome.toLowerCase() === nome.toLowerCase(),
     );
 
     if (duplicato) {
-      this.errore =
-        'Esiste già una cartella con questo nome.';
+      this.errore = 'Esiste già una cartella con questo nome.';
       return;
     }
 
@@ -751,19 +724,18 @@ export class ArchivioDocumentiComponent
     this.errore = '';
 
     this.api.creaCartella(nome, this.categoria).subscribe({
-      next: cartella => {
+      next: (cartella) => {
         this.cartelle = [...this.cartelle, cartella];
+        dialog.close();
 
-        this.annullaNuovaCartella();
         this.occupato = false;
 
         this.messaggio = 'Cartella creata correttamente.';
-        this.attivita();
       },
-      error: error => {
+      error: (error) => {
         this.occupato = false;
         this.erroreApi(error);
-      }
+      },
     });
   }
 
@@ -772,20 +744,14 @@ export class ArchivioDocumentiComponent
       return;
     }
 
-    this.annullaNuovaCartella();
-
     this.cartellaInModificaId = cartella.id;
     this.nomeCartellaInModifica = cartella.nome;
 
     this.errore = '';
     this.messaggio = '';
-
-    this.attivita();
   }
 
-  confermaModificaCartella(
-    cartella: ArchivioCartella
-  ): void {
+  confermaModificaCartella(cartella: ArchivioCartella): void {
     if (
       this.cartellaInModificaId !== cartella.id ||
       this.occupato ||
@@ -797,22 +763,19 @@ export class ArchivioDocumentiComponent
     const nuovoNome = this.nomeCartellaInModifica.trim();
 
     if (!nuovoNome || nuovoNome.length > 80) {
-      this.errore =
-        'Il nome deve contenere da 1 a 80 caratteri.';
+      this.errore = 'Il nome deve contenere da 1 a 80 caratteri.';
       return;
     }
 
     const duplicato = this.cartelle.some(
-      elemento =>
+      (elemento) =>
         elemento.id !== cartella.id &&
         elemento.categoria === cartella.categoria &&
-        elemento.nome.toLowerCase() ===
-          nuovoNome.toLowerCase()
+        elemento.nome.toLowerCase() === nuovoNome.toLowerCase(),
     );
 
     if (duplicato) {
-      this.errore =
-        'Esiste già una cartella con questo nome.';
+      this.errore = 'Esiste già una cartella con questo nome.';
       return;
     }
 
@@ -824,30 +787,21 @@ export class ArchivioDocumentiComponent
     this.occupato = true;
     this.errore = '';
 
-    this.api.rinominaCartella(
-      cartella.id,
-      nuovoNome
-    ).subscribe({
-      next: aggiornata => {
-        this.cartelle = this.cartelle.map(
-          elemento =>
-            elemento.id === aggiornata.id
-              ? aggiornata
-              : elemento
+    this.api.rinominaCartella(cartella.id, nuovoNome).subscribe({
+      next: (aggiornata) => {
+        this.cartelle = this.cartelle.map((elemento) =>
+          elemento.id === aggiornata.id ? aggiornata : elemento,
         );
 
         this.annullaModificaCartella();
         this.occupato = false;
 
-        this.messaggio =
-          'Nome della cartella modificato correttamente.';
-
-        this.attivita();
+        this.messaggio = 'Nome della cartella modificato correttamente.';
       },
-      error: error => {
+      error: (error) => {
         this.occupato = false;
         this.erroreApi(error);
-      }
+      },
     });
   }
 
@@ -863,8 +817,8 @@ export class ArchivioDocumentiComponent
 
     const conferma = confirm(
       `Eliminare la cartella "${cartella.nome}"?\n\n` +
-      'I documenti contenuti non verranno eliminati: ' +
-      'torneranno nella sezione principale.'
+        'I documenti contenuti non verranno eliminati: ' +
+        'torneranno nella sezione principale.',
     );
 
     if (!conferma) {
@@ -877,14 +831,13 @@ export class ArchivioDocumentiComponent
     this.api.eliminaCartella(cartella.id).subscribe({
       next: () => {
         this.cartelle = this.cartelle.filter(
-          elemento => elemento.id !== cartella.id
+          (elemento) => elemento.id !== cartella.id,
         );
 
-        this.documenti = this.documenti.map(
-          documento =>
-            documento.cartellaId === cartella.id
-              ? { ...documento, cartellaId: null }
-              : documento
+        this.documenti = this.documenti.map((documento) =>
+          documento.cartellaId === cartella.id
+            ? { ...documento, cartellaId: null }
+            : documento,
         );
 
         if (this.cartellaApertaId === cartella.id) {
@@ -897,68 +850,11 @@ export class ArchivioDocumentiComponent
 
         this.occupato = false;
         this.messaggio = 'Cartella eliminata.';
-        this.attivita();
       },
-      error: error => {
+      error: (error) => {
         this.occupato = false;
         this.erroreApi(error);
-      }
-    });
-  }
-
-  spostaDocumento(
-    doc: ArchivioDocumento,
-    cartellaId: string
-  ): void {
-    if (this.occupato || this.caricamento) {
-      return;
-    }
-
-    const destinazione = cartellaId || null;
-
-    if (destinazione) {
-      const cartellaValida = this.cartelle.some(
-        cartella =>
-          cartella.id === destinazione &&
-          cartella.categoria === this.categoriaDocumento(doc)
-      );
-
-      if (!cartellaValida) {
-        this.errore =
-          'Cartella di destinazione non valida.';
-        return;
-      }
-    }
-
-    if ((doc.cartellaId || null) === destinazione) {
-      return;
-    }
-
-    this.occupato = true;
-    this.errore = '';
-
-    this.api.spostaDocumento(
-      String(doc.id),
-      destinazione
-    ).subscribe({
-      next: aggiornato => {
-        this.documenti = this.documenti.map(
-          elemento =>
-            elemento.id === aggiornato.id
-              ? aggiornato
-              : elemento
-        );
-
-        this.occupato = false;
-        this.messaggio =
-          'Documento spostato correttamente.';
-
-        this.attivita();
       },
-      error: error => {
-        this.occupato = false;
-        this.erroreApi(error);
-      }
     });
   }
 
@@ -968,13 +864,9 @@ export class ArchivioDocumentiComponent
 
   selezionaFile(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-
+    const files = Array.from(input.files ?? []);
     input.value = '';
-
-    if (file) {
-      this.preparaCaricamento(file);
-    }
+    this.preparaCaricamento(files);
   }
 
   trascinaSopra(event: DragEvent): void {
@@ -993,114 +885,119 @@ export class ArchivioDocumentiComponent
     this.trascinamentoAttivo = false;
   }
 
-  rilasciaFile(event: DragEvent): void {
+  async rilasciaFile(event: DragEvent): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
-
     this.trascinamentoAttivo = false;
 
-    if (this.occupato || this.caricamento) {
+    if (this.occupato || this.caricamento || this.mostraSelezioneCartella)
       return;
-    }
 
-    const file = event.dataTransfer?.files?.[0];
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (!files.length) return;
 
-    if (file) {
-      this.preparaCaricamento(file);
+    const cartella = this.cartellaApertaId;
+    const categoriaCorrente = this.categoria;
+    const nonCaricati: string[] = [];
+    let caricati = 0;
+    this.occupato = true;
+    this.errore = '';
+    this.messaggio = '';
+
+    try {
+      for (const file of files) {
+        if (this.distrutto) break;
+        const categoria = this.categoriaFileCaricabile(file);
+        if (!categoria) {
+          nonCaricati.push(file.name);
+          continue;
+        }
+        try {
+          const destinazione =
+            categoria === categoriaCorrente ? cartella : null;
+          const documento = await firstValueFrom(
+            this.api.carica(file, destinazione),
+          );
+          this.documenti = [documento, ...this.documenti];
+          caricati++;
+        } catch (error) {
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            this.erroreApi(error);
+            return;
+          }
+          nonCaricati.push(file.name);
+        }
+      }
+      if (caricati) {
+        this.messaggio =
+          caricati === 1 ? 'File caricato.' : `${caricati} file caricati.`;
+      }
+      if (nonCaricati.length) {
+        const nomi = nonCaricati.slice(0, 3).join(', ');
+        const altri = nonCaricati.length - 3;
+        this.errore = `File non caricati: ${nomi}${altri > 0 ? ` e altri ${altri}` : ''}.`;
+      }
+    } finally {
+      this.occupato = false;
     }
   }
 
-  private preparaCaricamento(file: File): void {
+  private categoriaFileCaricabile(file: File): CategoriaArchivio | null {
+    if (file.size <= 0) return null;
+    const megabyte = 1024 * 1024;
+    if (/\.zip$/i.test(file.name) && file.size <= 100 * megabyte) return 'zip';
+    if (file.size > 15 * megabyte) return null;
+    if (/\.pdf$/i.test(file.name)) return 'pdf';
+    if (/\.(jpe?g|png|webp)$/i.test(file.name)) return 'foto';
+    return null;
+  }
+
+  private preparaCaricamento(files: File[]): void {
+    if (!files.length) return;
     this.errore = '';
-
-    const nome = file.name.toLowerCase();
-
-    const maxBytes =
-      this.categoria === 'zip'
-        ? 100 * 1024 * 1024
-        : 15 * 1024 * 1024;
-
-    if (!file.size || file.size > maxBytes) {
-      this.errore =
-        this.categoria === 'zip'
-          ? 'Dimensione massima ZIP: 100 MB.'
-          : 'Dimensione massima consentita: 15 MB.';
+    const nonValido = files.find(
+      (file) => this.categoriaFileCaricabile(file) !== this.categoria,
+    );
+    if (nonValido) {
+      this.errore = `${nonValido.name}: tipo o dimensione del file non valida per questa sezione.`;
       return;
     }
-
-    let valido = false;
-
-    if (this.categoria === 'pdf') {
-      valido = nome.endsWith('.pdf');
-    } else if (this.categoria === 'foto') {
-      valido =
-        nome.endsWith('.jpg') ||
-        nome.endsWith('.jpeg') ||
-        nome.endsWith('.png') ||
-        nome.endsWith('.webp');
-    } else {
-      valido = nome.endsWith('.zip');
-    }
-
-    if (!valido) {
-      this.errore =
-        this.categoria === 'pdf'
-          ? 'In questa sezione puoi caricare solo PDF.'
-          : this.categoria === 'foto'
-            ? 'In questa sezione puoi caricare JPG, PNG e WebP.'
-            : 'In questa sezione puoi caricare solo ZIP.';
-      return;
-    }
-
-    this.fileDaCaricare = file;
-    this.cartellaDestinazioneId =
-      this.cartellaApertaId || '';
-
+    this.fileDaCaricare = files;
+    this.cartellaDestinazioneId = this.cartellaApertaId || '';
     this.mostraSelezioneCartella = true;
-    this.attivita();
   }
 
   annullaCaricamento(): void {
-    this.fileDaCaricare = null;
+    this.fileDaCaricare = [];
     this.mostraSelezioneCartella = false;
     this.cartellaDestinazioneId = '';
   }
 
-  confermaCaricamento(): void {
-    const file = this.fileDaCaricare;
-
-    if (!file || this.occupato || this.caricamento) {
+  async confermaCaricamento(): Promise<void> {
+    if (!this.fileDaCaricare.length || this.occupato || this.caricamento)
       return;
-    }
-
-    const destinazione =
-      this.cartellaDestinazioneId || null;
-
+    const destinazione = this.cartellaDestinazioneId || null;
+    const quanti = this.fileDaCaricare.length;
     this.occupato = true;
     this.errore = '';
     this.messaggio = '';
-    this.attivita();
 
-    this.api.carica(file, destinazione).subscribe({
-      next: documento => {
-        this.documenti = [
-          documento,
-          ...this.documenti
-        ];
-
-        this.occupato = false;
-        this.annullaCaricamento();
-
-        this.messaggio =
-          'File caricato e cifrato correttamente.';
-
-        this.attivita();
-      },
-      error: error => {
-        this.occupato = false;
-        this.erroreApi(error);
+    try {
+      while (this.fileDaCaricare.length) {
+        const documento = await firstValueFrom(
+          this.api.carica(this.fileDaCaricare[0], destinazione),
+        );
+        this.documenti = [documento, ...this.documenti];
+        this.fileDaCaricare = this.fileDaCaricare.slice(1);
       }
-    });
+      this.annullaCaricamento();
+      this.messaggio =
+        quanti === 1 ? 'File caricato.' : `${quanti} file caricati.`;
+    } catch (error) {
+      this.erroreApi(error);
+    } finally {
+      this.occupato = false;
+    }
   }
 
   // ==========================================================
@@ -1109,7 +1006,7 @@ export class ArchivioDocumentiComponent
 
   get documentiDaEsportare(): ArchivioDocumento[] {
     const ricerca = this.ricerca.trim().toLowerCase();
-    return this.documentiCategoria.filter(doc => {
+    return this.documentiCategoria.filter((doc) => {
       if (this.cartellaApertaId && doc.cartellaId !== this.cartellaApertaId) {
         return false;
       }
@@ -1118,10 +1015,9 @@ export class ArchivioDocumentiComponent
   }
 
   scaricaTutto(): void {
-    if (this.downloadZipInCorso || this.occupato || this.caricamento ||
-        !this.api.autenticato) return;
+    if (this.downloadZipInCorso || this.occupato || this.caricamento) return;
 
-    const ids = this.documentiDaEsportare.map(doc => String(doc.id));
+    const ids = this.documentiDaEsportare.map((doc) => String(doc.id));
     if (!ids.length) {
       this.errore = 'Non ci sono file da scaricare.';
       return;
@@ -1130,15 +1026,15 @@ export class ArchivioDocumentiComponent
     this.downloadZipInCorso = true;
     this.errore = '';
     this.messaggio = '';
-    this.attivita();
 
     const categoria = this.categoria;
     const cartellaId = this.cartellaApertaId;
     const nomeBase = this.cartellaAperta?.nome || `archivio-${categoria}`;
-    const nomeSicuro = nomeBase.replace(/[\\/:*?"<>|]/g, '-').trim() || 'archivio';
+    const nomeSicuro =
+      nomeBase.replace(/[\\/:*?"<>|]/g, '-').trim() || 'archivio';
 
     this.api.scaricaZip(ids, categoria, cartellaId).subscribe({
-      next: blob => {
+      next: (blob) => {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -1149,24 +1045,21 @@ export class ArchivioDocumentiComponent
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         this.downloadZipInCorso = false;
         this.messaggio = `Download ZIP avviato (${ids.length} file).`;
-        this.attivita();
       },
-      error: error => {
+      error: (error) => {
         this.downloadZipInCorso = false;
         this.erroreApi(error);
-      }
+      },
     });
   }
 
   scarica(doc: ArchivioDocumento): void {
     this.errore = '';
-    this.attivita();
 
     this.api.file(String(doc.id)).subscribe({
-      next: blob => {
+      next: (blob) => {
         const url = URL.createObjectURL(blob);
-        const collegamento =
-          document.createElement('a');
+        const collegamento = document.createElement('a');
 
         collegamento.href = url;
         collegamento.download = doc.nomeOriginale;
@@ -1175,51 +1068,69 @@ export class ArchivioDocumentiComponent
         collegamento.click();
         collegamento.remove();
 
-        setTimeout(
-          () => URL.revokeObjectURL(url),
-          1000
-        );
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
-      error: error => this.erroreApi(error)
+      error: (error) => this.erroreApi(error),
     });
   }
 
   anteprima(doc: ArchivioDocumento): void {
     this.chiudiAnteprima();
     this.errore = '';
-    this.attivita();
 
     if (
       doc.mimeType !== 'application/pdf' &&
       !doc.mimeType.startsWith('image/')
     ) {
-      this.errore =
-        'Per i file ZIP è disponibile il download, non l’anteprima.';
+      if (
+        doc.mimeType === 'application/zip' ||
+        doc.mimeType === 'application/x-zip-compressed'
+      ) {
+        this.documentoZip = doc;
+        this.apriPaginaZip(0);
+      } else {
+        this.errore =
+          'Per i file ZIP è disponibile il download, non l’anteprima.';
+      }
       return;
     }
 
-    this.api.file(String(doc.id)).subscribe({
-      next: blob => {
+    this.richiestaAnteprima = this.api.file(String(doc.id)).subscribe({
+      next: (blob) => {
         this.objectUrl = URL.createObjectURL(
-          new Blob(
-            [blob],
-            { type: doc.mimeType }
-          )
+          new Blob([blob], { type: doc.mimeType }),
         );
 
-        this.anteprimaUrl =
-          this.sanitizer.bypassSecurityTrustResourceUrl(
-            this.objectUrl
-          );
+        this.anteprimaUrl = this.sanitizer.bypassSecurityTrustResourceUrl(
+          this.objectUrl,
+        );
 
         this.anteprimaNome = doc.nomeOriginale;
         this.anteprimaTipo = doc.mimeType;
       },
-      error: error => this.erroreApi(error)
+      error: (error) => this.erroreApi(error),
+    });
+  }
+
+  apriPaginaZip(pagina: number): void {
+    const doc = this.documentoZip;
+    if (!doc || pagina < 0) return;
+    this.richiestaAnteprima?.unsubscribe();
+    this.richiestaAnteprima = this.api.contenutoZip(doc.id, pagina).subscribe({
+      next: (contenuto) => {
+        this.anteprimaNome = doc.nomeOriginale;
+        this.anteprimaTipo = doc.mimeType;
+        this.anteprimaZip = contenuto;
+        this.paginaZip = pagina;
+      },
+      error: (errore) => this.erroreApi(errore),
     });
   }
 
   chiudiAnteprima(): void {
+    this.richiestaAnteprima?.unsubscribe();
+    this.anteprimaZip = null;
+    this.documentoZip = null;
     this.anteprimaUrl = null;
     this.anteprimaNome = '';
     this.anteprimaTipo = '';
@@ -1237,7 +1148,7 @@ export class ArchivioDocumentiComponent
     }
 
     const conferma = confirm(
-      `Eliminare definitivamente "${doc.nomeOriginale}"?`
+      `Eliminare definitivamente "${doc.nomeOriginale}"?`,
     );
 
     if (!conferma) {
@@ -1246,7 +1157,6 @@ export class ArchivioDocumentiComponent
 
     this.occupato = true;
     this.errore = '';
-    this.attivita();
 
     this.api.elimina(String(doc.id)).subscribe({
       next: () => {
@@ -1260,17 +1170,16 @@ export class ArchivioDocumentiComponent
         }
 
         this.documenti = this.documenti.filter(
-          elemento => elemento.id !== doc.id
+          (elemento) => elemento.id !== doc.id,
         );
 
         this.occupato = false;
-        this.messaggio =
-          'Documento eliminato correttamente.';
+        this.messaggio = 'Documento eliminato correttamente.';
       },
-      error: error => {
+      error: (error) => {
         this.occupato = false;
         this.erroreApi(error);
-      }
+      },
     });
   }
 
@@ -1308,17 +1217,11 @@ export class ArchivioDocumentiComponent
     return 'pi pi-file';
   }
 
-  trackByDocumento(
-    index: number,
-    doc: ArchivioDocumento
-  ): string {
+  trackByDocumento(index: number, doc: ArchivioDocumento): string {
     return String(doc.id);
   }
 
-  trackByCartella(
-    index: number,
-    cartella: ArchivioCartella
-  ): string {
+  trackByCartella(index: number, cartella: ArchivioCartella): string {
     return cartella.id;
   }
 }

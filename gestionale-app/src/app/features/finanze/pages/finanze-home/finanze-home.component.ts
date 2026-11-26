@@ -1,9 +1,9 @@
 import {
-  Component,
-  OnInit,
-  ViewChild
-} from '@angular/core';
-import { Router } from '@angular/router';
+  nellaMiniAppTelegram,
+  scaricaScheda,
+} from '../../../../core/services/scheda-telegram';
+import { Component, OnInit, ViewChild } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgForm } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -14,12 +14,10 @@ import {
   Movimento,
   MovimentoPayload,
   RiepilogoFinanze,
-  TipoMovimento
+  TipoMovimento,
 } from '../../services/finanze-api.service';
 
-import {
-  NotificheService
-} from '../../../../core/services/notifiche.service';
+import { NotificheService } from '../../../../core/services/notifiche.service';
 
 type SchedaFinanze = 'riepilogo' | 'movimenti' | 'salvadanai';
 
@@ -35,13 +33,14 @@ interface ModuloMovimento {
 @Component({
   selector: 'app-finanze-home',
   templateUrl: './finanze-home.component.html',
-  styleUrls: ['./finanze-home.component.scss']
+  styleUrls: ['./finanze-home.component.scss'],
 })
 export class FinanzeHomeComponent implements OnInit {
-
   @ViewChild('movimentoForm')
   movimentoForm?: NgForm;
 
+  readonly miniApp = nellaMiniAppTelegram();
+  paginaAperta = false;
   schedaAttiva: SchedaFinanze = 'riepilogo';
 
   conto: Conto | null = null;
@@ -65,6 +64,7 @@ export class FinanzeHomeComponent implements OnInit {
   confermaSaldo = false;
 
   mostraModuloMovimento = false;
+  aggiungiAltroMovimento = false;
   movimentoInModifica: number | null = null;
 
   modulo: ModuloMovimento = this.moduloVuoto();
@@ -72,10 +72,16 @@ export class FinanzeHomeComponent implements OnInit {
   constructor(
     private readonly finanzeApi: FinanzeApiService,
     private readonly router: Router,
-    private readonly notificheService: NotificheService
+    private readonly route: ActivatedRoute,
+    private readonly notificheService: NotificheService,
   ) {}
 
   ngOnInit(): void {
+    const scheda = this.route.snapshot.data['scheda'] as
+      | SchedaFinanze
+      | undefined;
+    this.paginaAperta = scheda !== undefined;
+    if (scheda) this.schedaAttiva = scheda;
     this.caricaDati();
   }
 
@@ -92,14 +98,19 @@ export class FinanzeHomeComponent implements OnInit {
     this.notificheService.successo(testo);
   }
 
-  cambiaScheda(scheda: SchedaFinanze): void {
-    this.schedaAttiva = scheda;
-    this.errore = '';
-    this.messaggio = '';
+  tornaAlMenuFinanze(): void {
+    void this.router.navigate(['/finanze']);
+  }
 
-    if (!this.mostraModuloMovimento) {
-      this.caricaDati();
-    }
+  scaricaMovimento(movimento: Movimento): void {
+    scaricaScheda(`movimento-${movimento.id}`, [
+      ['Data', movimento.dataMovimento],
+      ['Descrizione', movimento.descrizione],
+      ['Categoria', movimento.categoria],
+      ['Tipo', movimento.tipo],
+      ['Importo', this.formattaEuro(movimento.importo)],
+      ['Nota', movimento.note],
+    ]);
   }
 
   apriSalvadanai(): void {
@@ -107,7 +118,7 @@ export class FinanzeHomeComponent implements OnInit {
   }
 
   tornaDashboard(): void {
-    this.router.navigate(['/']);
+    this.router.navigate(['/moduli']);
   }
 
   private dataOggi(): string {
@@ -126,7 +137,7 @@ export class FinanzeHomeComponent implements OnInit {
       descrizione: '',
       categoria: '',
       dataMovimento: this.dataOggi(),
-      note: ''
+      note: '',
     };
   }
 
@@ -137,22 +148,19 @@ export class FinanzeHomeComponent implements OnInit {
    * Evita che i campi obbligatori risultino già rossi
    * quando si apre un nuovo movimento.
    */
-  private ripristinaModuloMovimento(
-    valori: ModuloMovimento
-  ): void {
+  private ripristinaModuloMovimento(valori: ModuloMovimento): void {
     this.modulo = { ...valori };
 
     this.movimentoForm?.resetForm({
       importo: valori.importo,
       dataMovimento: valori.dataMovimento,
       categoria: valori.categoria,
-      descrizione: valori.descrizione
+      descrizione: valori.descrizione,
+      aggiungiAltro: this.aggiungiAltroMovimento,
     });
   }
 
-  private normalizzaImporto(
-    valore: string
-  ): string | null {
+  private normalizzaImporto(valore: string): string | null {
     const pulito = valore.trim().replace(',', '.');
 
     if (!/^\d{1,13}(\.\d{1,2})?$/.test(pulito)) {
@@ -192,7 +200,7 @@ export class FinanzeHomeComponent implements OnInit {
     forkJoin({
       conto: this.finanzeApi.getConto(),
       riepilogo: this.finanzeApi.getRiepilogo(),
-      movimenti: this.finanzeApi.getMovimenti()
+      movimenti: this.finanzeApi.getMovimenti(),
     }).subscribe({
       next: ({ conto, riepilogo, movimenti }) => {
         this.conto = conto;
@@ -201,65 +209,61 @@ export class FinanzeHomeComponent implements OnInit {
         this.correggiPaginaMovimenti();
         this.caricamento = false;
       },
-      error: errore => {
+      error: (errore) => {
         this.mostraErrore(this.erroreApi(errore));
         this.caricamento = false;
-      }
+      },
     });
   }
 
-  formattaEuro(
-    valore: string | number | undefined
-  ): string {
+  formattaEuro(valore: string | number | undefined): string {
     const numero = Number(valore ?? 0);
 
     return new Intl.NumberFormat('it-IT', {
       style: 'currency',
-      currency: 'EUR'
+      currency: 'EUR',
     }).format(numero);
   }
 
+  get categorieMovimenti(): string[] {
+    return [
+      ...new Set(
+        this.movimenti
+          .map((movimento) => movimento.categoria?.trim())
+          .filter((categoria): categoria is string => Boolean(categoria)),
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'it'));
+  }
+
   get movimentiAttivi(): Movimento[] {
-    return this.movimenti.filter(
-      movimento => !movimento.annullatoIl
-    );
+    return this.movimenti.filter((movimento) => !movimento.annullatoIl);
   }
 
   get movimentiFiltrati(): Movimento[] {
-    const ricerca = this.ricercaMovimento
-      .trim()
-      .toLocaleLowerCase('it-IT');
+    const ricerca = this.ricercaMovimento.trim().toLocaleLowerCase('it-IT');
 
     if (!ricerca) {
       return this.movimentiAttivi;
     }
 
-    return this.movimentiAttivi.filter(
-      movimento =>
-        movimento.descrizione
-          .toLocaleLowerCase('it-IT')
-          .includes(ricerca)
+    return this.movimentiAttivi.filter((movimento) =>
+      movimento.descrizione.toLocaleLowerCase('it-IT').includes(ricerca),
     );
   }
 
   get totalePagineMovimenti(): number {
     return Math.max(
       1,
-      Math.ceil(
-        this.movimentiFiltrati.length /
-        this.movimentiPerPagina
-      )
+      Math.ceil(this.movimentiFiltrati.length / this.movimentiPerPagina),
     );
   }
 
   get movimentiPagina(): Movimento[] {
-    const inizio =
-      (this.paginaMovimenti - 1) *
-      this.movimentiPerPagina;
+    const inizio = (this.paginaMovimenti - 1) * this.movimentiPerPagina;
 
     return this.movimentiFiltrati.slice(
       inizio,
-      inizio + this.movimentiPerPagina
+      inizio + this.movimentiPerPagina,
     );
   }
 
@@ -267,16 +271,10 @@ export class FinanzeHomeComponent implements OnInit {
     this.paginaMovimenti = 1;
   }
 
-  cambiaPaginaMovimenti(
-    direzione: -1 | 1
-  ): void {
-    const nuovaPagina =
-      this.paginaMovimenti + direzione;
+  cambiaPaginaMovimenti(direzione: -1 | 1): void {
+    const nuovaPagina = this.paginaMovimenti + direzione;
 
-    if (
-      nuovaPagina >= 1 &&
-      nuovaPagina <= this.totalePagineMovimenti
-    ) {
+    if (nuovaPagina >= 1 && nuovaPagina <= this.totalePagineMovimenti) {
       this.paginaMovimenti = nuovaPagina;
     }
   }
@@ -284,14 +282,12 @@ export class FinanzeHomeComponent implements OnInit {
   private correggiPaginaMovimenti(): void {
     this.paginaMovimenti = Math.min(
       Math.max(this.paginaMovimenti, 1),
-      this.totalePagineMovimenti
+      this.totalePagineMovimenti,
     );
   }
 
   get movimentiAnnullati(): Movimento[] {
-    return this.movimenti.filter(
-      movimento => Boolean(movimento.annullatoIl)
-    );
+    return this.movimenti.filter((movimento) => Boolean(movimento.annullatoIl));
   }
 
   impostaSaldo(): void {
@@ -299,34 +295,27 @@ export class FinanzeHomeComponent implements OnInit {
     this.messaggio = '';
 
     if (this.conto?.configurato) {
-      this.mostraErrore(
-        'Il saldo iniziale è già stato confermato.'
-      );
+      this.mostraErrore('Il saldo iniziale è già stato confermato.');
       return;
     }
 
-    const importo =
-      this.normalizzaImporto(this.saldoIniziale);
+    const importo = this.normalizzaImporto(this.saldoIniziale);
 
     if (importo === null) {
-      this.mostraErrore(
-        'Inserisci un importo valido, ad esempio 1500,00.'
-      );
+      this.mostraErrore('Inserisci un importo valido, ad esempio 1500,00.');
       return;
     }
 
     if (!this.confermaSaldo) {
-      this.mostraErrore(
-        'Devi confermare di aver verificato il saldo.'
-      );
+      this.mostraErrore('Devi confermare di aver verificato il saldo.');
       return;
     }
 
     const confermato = window.confirm(
       `Stai per impostare il saldo iniziale a ` +
-      `${this.formattaEuro(importo)}.\n\n` +
-      `Questa operazione è definitiva e non potrà essere modificata. ` +
-      `Vuoi continuare?`
+        `${this.formattaEuro(importo)}.\n\n` +
+        `Questa operazione è definitiva e non potrà essere modificata. ` +
+        `Vuoi continuare?`,
     );
 
     if (!confermato) {
@@ -335,44 +324,35 @@ export class FinanzeHomeComponent implements OnInit {
 
     this.salvataggio = true;
 
-    this.finanzeApi.impostaSaldoIniziale(
-      importo
-    ).subscribe({
+    this.finanzeApi.impostaSaldoIniziale(importo).subscribe({
       next: () => {
         this.salvataggio = false;
         this.saldoIniziale = '';
         this.confermaSaldo = false;
 
-        this.mostraSuccesso(
-          'Saldo iniziale confermato definitivamente.'
-        );
+        this.mostraSuccesso('Saldo iniziale confermato definitivamente.');
 
         this.caricaDati();
       },
-      error: errore => {
+      error: (errore) => {
         this.salvataggio = false;
-        this.mostraErrore(
-          this.erroreApi(errore)
-        );
-      }
+        this.mostraErrore(this.erroreApi(errore));
+      },
     });
   }
 
   nuovoMovimento(): void {
+    this.aggiungiAltroMovimento = false;
     this.errore = '';
     this.messaggio = '';
     this.movimentoInModifica = null;
 
-    this.ripristinaModuloMovimento(
-      this.moduloVuoto()
-    );
+    this.ripristinaModuloMovimento(this.moduloVuoto());
 
     this.mostraModuloMovimento = true;
   }
 
-  modificaMovimento(
-    movimento: Movimento
-  ): void {
+  modificaMovimento(movimento: Movimento): void {
     if (movimento.annullatoIl) {
       return;
     }
@@ -387,7 +367,7 @@ export class FinanzeHomeComponent implements OnInit {
       descrizione: movimento.descrizione,
       categoria: movimento.categoria ?? '',
       dataMovimento: movimento.dataMovimento,
-      note: movimento.note ?? ''
+      note: movimento.note ?? '',
     });
 
     this.mostraModuloMovimento = true;
@@ -397,9 +377,7 @@ export class FinanzeHomeComponent implements OnInit {
     this.mostraModuloMovimento = false;
     this.movimentoInModifica = null;
 
-    this.ripristinaModuloMovimento(
-      this.moduloVuoto()
-    );
+    this.ripristinaModuloMovimento(this.moduloVuoto());
   }
 
   salvaMovimento(): void {
@@ -407,36 +385,24 @@ export class FinanzeHomeComponent implements OnInit {
     this.messaggio = '';
 
     if (!this.conto?.configurato) {
-      this.mostraErrore(
-        'Configura prima il saldo iniziale.'
-      );
+      this.mostraErrore('Configura prima il saldo iniziale.');
       return;
     }
 
-    const importo =
-      this.normalizzaImporto(this.modulo.importo);
+    const importo = this.normalizzaImporto(this.modulo.importo);
 
-    if (
-      importo === null ||
-      Number(importo) <= 0
-    ) {
-      this.mostraErrore(
-        'L’importo deve essere maggiore di zero.'
-      );
+    if (importo === null || Number(importo) <= 0) {
+      this.mostraErrore('L’importo deve essere maggiore di zero.');
       return;
     }
 
     if (!this.modulo.descrizione.trim()) {
-      this.mostraErrore(
-        'La descrizione è obbligatoria.'
-      );
+      this.mostraErrore('La descrizione è obbligatoria.');
       return;
     }
 
     if (!this.modulo.dataMovimento) {
-      this.mostraErrore(
-        'Seleziona la data del movimento.'
-      );
+      this.mostraErrore('Seleziona la data del movimento.');
       return;
     }
 
@@ -446,17 +412,13 @@ export class FinanzeHomeComponent implements OnInit {
       descrizione: this.modulo.descrizione.trim(),
       categoria: this.modulo.categoria.trim(),
       dataMovimento: this.modulo.dataMovimento,
-      note: this.modulo.note.trim()
+      note: this.modulo.note.trim(),
     };
 
-    const modifica =
-      this.movimentoInModifica !== null;
+    const modifica = this.movimentoInModifica !== null;
 
     const richiesta = modifica
-      ? this.finanzeApi.modificaMovimento(
-          this.movimentoInModifica!,
-          dati
-        )
+      ? this.finanzeApi.modificaMovimento(this.movimentoInModifica!, dati)
       : this.finanzeApi.creaMovimento(dati);
 
     this.salvataggio = true;
@@ -464,37 +426,37 @@ export class FinanzeHomeComponent implements OnInit {
     richiesta.subscribe({
       next: () => {
         this.salvataggio = false;
-        this.chiudiModulo();
+        if (!modifica && this.aggiungiAltroMovimento) {
+          this.ripristinaModuloMovimento(this.moduloVuoto());
+        } else {
+          this.chiudiModulo();
+        }
 
         this.mostraSuccesso(
           modifica
             ? 'Movimento aggiornato correttamente.'
-            : 'Movimento registrato correttamente.'
+            : 'Movimento registrato correttamente.',
         );
 
         this.caricaDati();
       },
-      error: errore => {
+      error: (errore) => {
         this.salvataggio = false;
-        this.mostraErrore(
-          this.erroreApi(errore)
-        );
-      }
+        this.mostraErrore(this.erroreApi(errore));
+      },
     });
   }
 
-  annullaMovimento(
-    movimento: Movimento
-  ): void {
+  annullaMovimento(movimento: Movimento): void {
     if (movimento.annullatoIl) {
       return;
     }
 
     const confermato = window.confirm(
       `Vuoi annullare il movimento "${movimento.descrizione}" ` +
-      `di ${this.formattaEuro(movimento.importo)}?\n\n` +
-      `Il movimento resterà nello storico, ` +
-      `ma non sarà più conteggiato nel saldo.`
+        `di ${this.formattaEuro(movimento.importo)}?\n\n` +
+        `Il movimento resterà nello storico, ` +
+        `ma non sarà più conteggiato nel saldo.`,
     );
 
     if (!confermato) {
@@ -505,24 +467,18 @@ export class FinanzeHomeComponent implements OnInit {
     this.messaggio = '';
     this.salvataggio = true;
 
-    this.finanzeApi.annullaMovimento(
-      movimento.id
-    ).subscribe({
+    this.finanzeApi.annullaMovimento(movimento.id).subscribe({
       next: () => {
         this.salvataggio = false;
 
-        this.mostraSuccesso(
-          'Movimento annullato correttamente.'
-        );
+        this.mostraSuccesso('Movimento annullato correttamente.');
 
         this.caricaDati();
       },
-      error: errore => {
+      error: (errore) => {
         this.salvataggio = false;
-        this.mostraErrore(
-          this.erroreApi(errore)
-        );
-      }
+        this.mostraErrore(this.erroreApi(errore));
+      },
     });
   }
 }

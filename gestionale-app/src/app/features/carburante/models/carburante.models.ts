@@ -1,4 +1,3 @@
-
 export type TipoRifornimento = 'PIENO' | 'PARZIALE';
 
 export interface Auto {
@@ -42,6 +41,7 @@ export interface RifornimentoPayload {
   dataRifornimento: string;
   importo: string;
   litri: string;
+  prezzoAlLitro: string;
   tipoRifornimento: TipoRifornimento | null;
   kmAttuali: number | null;
   distributore: string | null;

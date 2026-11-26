@@ -45,10 +45,25 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "8kb",
-                  "maximumError": "12kb"
+                  "maximumError": "16kb"
                 }
               ],
               "outputHashing": "all"
+            },
+            "telegram": {
+              "baseHref": "/gestionale/",
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kb",
+                  "maximumError": "1mb"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "12kb",
+                  "maximumError": "16kb"
+                }
+              ]
             },
             "development": {
               "buildOptimizer": false,
@@ -63,6 +78,7 @@
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
+          "options": { "proxyConfig": "proxy.conf.json" },
           "configurations": {
             "production": {
               "browserTarget": "gestionale-app:build:production"

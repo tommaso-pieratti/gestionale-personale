@@ -1,4 +1,3 @@
-
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -52,71 +51,64 @@ export interface RisultatoOperazioneSalvadanaio {
 }
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class SalvadanaiApiService {
-
-  private readonly baseUrl =
-    '/api/finanze';
+  private readonly baseUrl = '/api/finanze';
 
   constructor(private http: HttpClient) {}
 
   getRiepilogo(): Observable<RiepilogoSalvadanai> {
-    return this.http.get<RiepilogoSalvadanai>(
-      `${this.baseUrl}/riepilogo`
-    );
+    return this.http.get<RiepilogoSalvadanai>(`${this.baseUrl}/riepilogo`);
   }
 
   getSalvadanai(): Observable<Salvadanaio[]> {
-    return this.http.get<Salvadanaio[]>(
-      `${this.baseUrl}/salvadanai`
-    );
+    return this.http.get<Salvadanaio[]>(`${this.baseUrl}/salvadanai`);
   }
 
-  getSalvadanaio(
-    id: number
-  ): Observable<Salvadanaio> {
-    return this.http.get<Salvadanaio>(
-      `${this.baseUrl}/salvadanai/${id}`
-    );
+  getSalvadanaio(id: number): Observable<Salvadanaio> {
+    return this.http.get<Salvadanaio>(`${this.baseUrl}/salvadanai/${id}`);
   }
 
-  creaSalvadanaio(
-    dati: CreaSalvadanaio
+  creaSalvadanaio(dati: CreaSalvadanaio): Observable<Salvadanaio> {
+    return this.http.post<Salvadanaio>(`${this.baseUrl}/salvadanai`, dati);
+  }
+
+  modificaSalvadanaio(
+    id: number,
+    dati: CreaSalvadanaio,
   ): Observable<Salvadanaio> {
-    return this.http.post<Salvadanaio>(
-      `${this.baseUrl}/salvadanai`,
-      dati
+    return this.http.patch<Salvadanaio>(
+      `${this.baseUrl}/salvadanai/${id}`,
+      dati,
     );
   }
 
   accantona(
     id: number,
     importo: string,
-    nota?: string
+    nota?: string,
   ): Observable<RisultatoOperazioneSalvadanaio> {
     return this.http.post<RisultatoOperazioneSalvadanaio>(
       `${this.baseUrl}/salvadanai/${id}/accantona`,
-      { importo, nota }
+      { importo, nota },
     );
   }
 
   preleva(
     id: number,
     importo: string,
-    nota?: string
+    nota?: string,
   ): Observable<RisultatoOperazioneSalvadanaio> {
     return this.http.post<RisultatoOperazioneSalvadanaio>(
       `${this.baseUrl}/salvadanai/${id}/preleva`,
-      { importo, nota }
+      { importo, nota },
     );
   }
 
-  getOperazioni(
-    id: number
-  ): Observable<OperazioneSalvadanaio[]> {
+  getOperazioni(id: number): Observable<OperazioneSalvadanaio[]> {
     return this.http.get<OperazioneSalvadanaio[]>(
-      `${this.baseUrl}/salvadanai/${id}/operazioni`
+      `${this.baseUrl}/salvadanai/${id}/operazioni`,
     );
   }
 }

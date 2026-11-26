@@ -1,3 +1,8 @@
+import { ActivatedRoute, Router } from '@angular/router';
+import {
+  nellaMiniAppTelegram,
+  scaricaScheda,
+} from '../../../../core/services/scheda-telegram';
 
 import { Component, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -41,6 +46,8 @@ interface RifornimentoForm {
   styleUrls: ['./carburante-home.component.scss'],
 })
 export class CarburanteHomeComponent implements OnInit {
+  readonly miniApp = nellaMiniAppTelegram();
+  paginaAperta = false;
   scheda: Scheda = 'riepilogo';
 
   riepilogo: RiepilogoCarburante = {
@@ -55,9 +62,11 @@ export class CarburanteHomeComponent implements OnInit {
   paginaRifornimenti = 1;
 
   get totalePagineRifornimenti(): number {
-    return Math.max(1, Math.ceil(this.rifornimenti.length / this.movimentiPerPagina));
+    return Math.max(
+      1,
+      Math.ceil(this.rifornimenti.length / this.movimentiPerPagina),
+    );
   }
-
 
   get rifornimentiPagina(): Rifornimento[] {
     const inizio = (this.paginaRifornimenti - 1) * this.movimentiPerPagina;
@@ -65,11 +74,16 @@ export class CarburanteHomeComponent implements OnInit {
   }
 
   get primoMovimento(): number {
-    return this.rifornimenti.length ? (this.paginaRifornimenti - 1) * this.movimentiPerPagina + 1 : 0;
+    return this.rifornimenti.length
+      ? (this.paginaRifornimenti - 1) * this.movimentiPerPagina + 1
+      : 0;
   }
 
   get ultimoMovimento(): number {
-    return Math.min(this.paginaRifornimenti * this.movimentiPerPagina, this.rifornimenti.length);
+    return Math.min(
+      this.paginaRifornimenti * this.movimentiPerPagina,
+      this.rifornimenti.length,
+    );
   }
 
   vaiAPaginaRifornimenti(pagina: number): void {
@@ -98,8 +112,7 @@ export class CarburanteHomeComponent implements OnInit {
   readonly dataOggiPlaceholder = this.formattaDataIt(new Date());
 
   formAuto: AutoForm = this.nuovoFormAuto();
-  formRifornimento: RifornimentoForm =
-    this.nuovoFormRifornimento();
+  formRifornimento: RifornimentoForm = this.nuovoFormRifornimento();
 
   readonly tipiRifornimento = [
     { label: 'Pieno', value: 'PIENO' },
@@ -109,15 +122,47 @@ export class CarburanteHomeComponent implements OnInit {
   constructor(
     private readonly api: CarburanteApiService,
     private readonly notifiche: NotificheService,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
+    const scheda = this.route.snapshot.data['scheda'] as Scheda | undefined;
+    this.paginaAperta = scheda !== undefined;
+    if (scheda) this.scheda = scheda;
     this.caricaDati();
   }
 
   cambiaScheda(scheda: Scheda): void {
     this.scheda = scheda;
-    this.caricaDati();
+  }
+
+  tornaAlMenuCarburante(): void {
+    void this.router.navigate(['/carburante']);
+  }
+
+  scaricaAuto(auto: Auto): void {
+    scaricaScheda(`auto-${auto.id}`, [
+      ['Nome', auto.nome],
+      ['Marca', auto.marca],
+      ['Modello', auto.modello],
+      ['Targa', auto.targa],
+      ['Alimentazione', auto.alimentazione],
+      ['Note', auto.note],
+    ]);
+  }
+
+  scaricaRifornimento(rifornimento: Rifornimento): void {
+    scaricaScheda(`rifornimento-${rifornimento.id}`, [
+      ['Data', rifornimento.dataRifornimento],
+      ['Auto', rifornimento.auto?.nome],
+      ['Importo EUR', rifornimento.importo],
+      ['Litri', rifornimento.litri],
+      ['EUR/L', rifornimento.prezzoAlLitro],
+      ['Tipo', rifornimento.tipoRifornimento],
+      ['KM', rifornimento.kmAttuali],
+      ['Distributore', rifornimento.distributore],
+    ]);
   }
 
   private nuovoFormAuto(): AutoForm {
@@ -171,11 +216,14 @@ export class CarburanteHomeComponent implements OnInit {
   private interpretaDataIt(testo: string): Date | null {
     if (!/^\d{2}\/\d{2}\/\d{4}$/.test(testo)) return null;
     const [giorno, mese, anno] = testo.split('/').map(Number);
-    if (anno < 1000 || mese < 1 || mese > 12 || giorno < 1 || giorno > 31) return null;
+    if (anno < 1000 || mese < 1 || mese > 12 || giorno < 1 || giorno > 31)
+      return null;
     const data = new Date(anno, mese - 1, giorno);
     return data.getFullYear() === anno &&
       data.getMonth() === mese - 1 &&
-      data.getDate() === giorno ? data : null;
+      data.getDate() === giorno
+      ? data
+      : null;
   }
 
   // Il calendario aggiorna il campo di testo senza alterare la digitazione manuale.
@@ -242,7 +290,10 @@ export class CarburanteHomeComponent implements OnInit {
     this.api.getRifornimenti().subscribe({
       next: (dati) => {
         this.rifornimenti = dati;
-        this.paginaRifornimenti = Math.min(this.paginaRifornimenti, this.totalePagineRifornimenti);
+        this.paginaRifornimenti = Math.min(
+          this.paginaRifornimenti,
+          this.totalePagineRifornimenti,
+        );
       },
       error: (errore) => this.mostraErrore(errore),
     });
@@ -250,11 +301,13 @@ export class CarburanteHomeComponent implements OnInit {
 
   // Gli anni provengono dalle date effettive dei rifornimenti.
   get opzioniAnni(): { label: string; value: number | null }[] {
-    const anni = Array.from(new Set(
-      this.rifornimenti
-        .map((r) => Number(String(r.dataRifornimento).slice(0, 4)))
-        .filter((anno) => Number.isInteger(anno) && anno > 0)
-    )).sort((a, b) => b - a);
+    const anni = Array.from(
+      new Set(
+        this.rifornimenti
+          .map((r) => Number(String(r.dataRifornimento).slice(0, 4)))
+          .filter((anno) => Number.isInteger(anno) && anno > 0),
+      ),
+    ).sort((a, b) => b - a);
 
     return [
       { label: 'Tutti gli anni', value: null },
@@ -265,27 +318,34 @@ export class CarburanteHomeComponent implements OnInit {
   get opzioniAutoRiepilogo(): { label: string; value: number | null }[] {
     return [
       { label: 'Tutte le auto', value: null },
-      ...this.auto.map((a) => ({ label: a.targa?.trim() || a.nome, value: a.id })),
+      ...this.auto.map((a) => ({
+        label: a.targa?.trim() || a.nome,
+        value: a.id,
+      })),
     ];
   }
 
   get rifornimentiRiepilogo(): Rifornimento[] {
     return this.rifornimenti.filter((r) => {
       const anno = Number(String(r.dataRifornimento).slice(0, 4));
-      return (this.filtroAnno === null || anno === this.filtroAnno) &&
-        (this.filtroAutoId === null || Number(r.autoId) === this.filtroAutoId);
+      return (
+        (this.filtroAnno === null || anno === this.filtroAnno) &&
+        (this.filtroAutoId === null || Number(r.autoId) === this.filtroAutoId)
+      );
     });
   }
 
   get totaleSpesoFiltrato(): number {
     return this.rifornimentiRiepilogo.reduce(
-      (totale, r) => totale + Number(r.importo), 0
+      (totale, r) => totale + Number(r.importo),
+      0,
     );
   }
 
   get totaleLitriFiltrato(): number {
     return this.rifornimentiRiepilogo.reduce(
-      (totale, r) => totale + Number(r.litri), 0
+      (totale, r) => totale + Number(r.litri),
+      0,
     );
   }
 
@@ -301,18 +361,36 @@ export class CarburanteHomeComponent implements OnInit {
   }
 
   // I litri sono calcolati da importo / prezzo al litro.
-  // Il database conserva fino a tre cifre decimali per i litri.
+  // Conserva i litri registrati quando si modificano solo gli altri dati.
   get litriCalcolati(): number | null {
     const importo = this.formRifornimento.importo;
     const prezzo = this.formRifornimento.prezzoUnitario;
 
-    if (importo === null || prezzo === null ||
-        !Number.isFinite(importo) || !Number.isFinite(prezzo) ||
-        importo <= 0 || prezzo <= 0) {
+    if (
+      importo === null ||
+      prezzo === null ||
+      !Number.isFinite(importo) ||
+      !Number.isFinite(prezzo) ||
+      importo <= 0 ||
+      prezzo <= 0
+    ) {
       return null;
     }
 
-    const litri = Math.round((importo / prezzo) * 1000) / 1000;
+    const originale = this.rifornimenti.find(
+      (row) => row.id === this.idRifornimentoModifica,
+    );
+    if (
+      originale &&
+      importo === Number(originale.importo) &&
+      prezzo === Number(originale.prezzoAlLitro)
+    ) {
+      return Number(originale.litri);
+    }
+    const centesimi = Math.round(importo * 100);
+    const millesimi = Math.round(prezzo * 1000);
+    const litri =
+      Math.floor((centesimi * 2000 + millesimi) / (2 * millesimi)) / 100;
     return Number.isFinite(litri) && litri > 0 ? litri : null;
   }
 
@@ -330,17 +408,23 @@ export class CarburanteHomeComponent implements OnInit {
 
   get rifornimentoValido(): boolean {
     const form = this.formRifornimento;
-    return form.autoId !== null &&
+    return (
+      form.autoId !== null &&
       this.auto.some((auto) => auto.id === form.autoId) &&
-      this.testoDataRifornimento === (form.data ? this.formattaDataIt(form.data) : '') &&
+      this.testoDataRifornimento ===
+        (form.data ? this.formattaDataIt(form.data) : '') &&
       form.data instanceof Date &&
       !Number.isNaN(form.data.getTime()) &&
-      form.importo !== null && Number.isFinite(form.importo) &&
+      form.importo !== null &&
+      Number.isFinite(form.importo) &&
       form.importo > 0 &&
-      form.prezzoUnitario !== null && Number.isFinite(form.prezzoUnitario) &&
-      form.prezzoUnitario > 0 && this.litriCalcolati !== null &&
+      form.prezzoUnitario !== null &&
+      Number.isFinite(form.prezzoUnitario) &&
+      form.prezzoUnitario > 0 &&
+      this.litriCalcolati !== null &&
       (form.kmAttuali === null ||
-        (Number.isInteger(form.kmAttuali) && form.kmAttuali >= 0));
+        (Number.isInteger(form.kmAttuali) && form.kmAttuali >= 0))
+    );
   }
 
   // AUTO
@@ -381,9 +465,7 @@ export class CarburanteHomeComponent implements OnInit {
       marca: this.testoFacoltativo(this.formAuto.marca),
       modello: this.testoFacoltativo(this.formAuto.modello),
       targa: this.testoFacoltativo(this.formAuto.targa),
-      alimentazione: this.testoFacoltativo(
-        this.formAuto.alimentazione
-      ),
+      alimentazione: this.testoFacoltativo(this.formAuto.alimentazione),
       note: this.testoFacoltativo(this.formAuto.note),
     };
 
@@ -403,7 +485,7 @@ export class CarburanteHomeComponent implements OnInit {
         this.notifiche.successo(
           modifica
             ? 'Auto modificata correttamente.'
-            : 'Auto inserita correttamente.'
+            : 'Auto inserita correttamente.',
         );
 
         this.caricaAuto();
@@ -431,9 +513,7 @@ export class CarburanteHomeComponent implements OnInit {
         this.salvataggio = false;
         this.autoDaEliminare = null;
 
-        this.notifiche.successo(
-          'Auto eliminata correttamente.'
-        );
+        this.notifiche.successo('Auto eliminata correttamente.');
 
         this.caricaAuto();
       },
@@ -449,9 +529,7 @@ export class CarburanteHomeComponent implements OnInit {
 
   nuovoRifornimento(): void {
     if (!this.auto.length) {
-      this.notifiche.errore(
-        'Inserisci prima un’auto nella scheda Auto.'
-      );
+      this.notifiche.errore('Inserisci prima un’auto nella scheda Auto.');
       return;
     }
 
@@ -473,15 +551,15 @@ export class CarburanteHomeComponent implements OnInit {
       autoId: rifornimento.autoId,
       data: this.daDataLocale(rifornimento.dataRifornimento),
       importo: Number(rifornimento.importo),
-      prezzoUnitario: Number(rifornimento.litri) > 0
-        ? Number(rifornimento.importo) / Number(rifornimento.litri)
-        : null,
+      prezzoUnitario: Number(rifornimento.prezzoAlLitro),
       tipoRifornimento: rifornimento.tipoRifornimento,
       kmAttuali: rifornimento.kmAttuali,
       distributore: rifornimento.distributore ?? '',
     };
 
-    this.testoDataRifornimento = this.formattaDataIt(this.formRifornimento.data!);
+    this.testoDataRifornimento = this.formattaDataIt(
+      this.formRifornimento.data!,
+    );
     this.dialogRifornimento = true;
   }
 
@@ -500,18 +578,17 @@ export class CarburanteHomeComponent implements OnInit {
       this.litriCalcolati === null
     ) {
       this.notifiche.errore(
-        'Compila auto, data, importo e prezzo al litro con valori validi.'
+        'Compila auto, data, importo e prezzo al litro con valori validi.',
       );
       return;
     }
 
     if (
       form.kmAttuali !== null &&
-      (!Number.isInteger(form.kmAttuali) ||
-        form.kmAttuali < 0)
+      (!Number.isInteger(form.kmAttuali) || form.kmAttuali < 0)
     ) {
       this.notifiche.errore(
-        'Il chilometraggio deve essere un numero intero non negativo.'
+        'Il chilometraggio deve essere un numero intero non negativo.',
       );
       return;
     }
@@ -524,22 +601,18 @@ export class CarburanteHomeComponent implements OnInit {
       autoId: form.autoId,
       dataRifornimento: this.dataLocale(form.data),
       importo: form.importo.toFixed(2),
-      litri: this.litriCalcolati!.toFixed(3),
+      litri: this.litriCalcolati!.toFixed(2),
+      prezzoAlLitro: form.prezzoUnitario.toFixed(3),
       tipoRifornimento: form.tipoRifornimento,
       kmAttuali: form.kmAttuali,
-      distributore: this.testoFacoltativo(
-        form.distributore
-      ),
+      distributore: this.testoFacoltativo(form.distributore),
     };
 
     const modifica = this.idRifornimentoModifica !== null;
     this.salvataggio = true;
 
     const richiesta = modifica
-      ? this.api.modificaRifornimento(
-          this.idRifornimentoModifica!,
-          dati
-        )
+      ? this.api.modificaRifornimento(this.idRifornimentoModifica!, dati)
       : this.api.creaRifornimento(dati);
 
     richiesta.subscribe({
@@ -550,7 +623,7 @@ export class CarburanteHomeComponent implements OnInit {
         this.notifiche.successo(
           modifica
             ? 'Rifornimento modificato correttamente.'
-            : 'Rifornimento inserito correttamente.'
+            : 'Rifornimento inserito correttamente.',
         );
 
         this.caricaDati();
@@ -562,9 +635,7 @@ export class CarburanteHomeComponent implements OnInit {
     });
   }
 
-  chiediEliminaRifornimento(
-    rifornimento: Rifornimento
-  ): void {
+  chiediEliminaRifornimento(rifornimento: Rifornimento): void {
     this.rifornimentoDaEliminare = rifornimento;
   }
 
@@ -575,16 +646,12 @@ export class CarburanteHomeComponent implements OnInit {
 
     this.salvataggio = true;
 
-    this.api.eliminaRifornimento(
-      this.rifornimentoDaEliminare.id
-    ).subscribe({
+    this.api.eliminaRifornimento(this.rifornimentoDaEliminare.id).subscribe({
       next: () => {
         this.salvataggio = false;
         this.rifornimentoDaEliminare = null;
 
-        this.notifiche.successo(
-          'Rifornimento eliminato correttamente.'
-        );
+        this.notifiche.successo('Rifornimento eliminato correttamente.');
 
         this.caricaDati();
       },

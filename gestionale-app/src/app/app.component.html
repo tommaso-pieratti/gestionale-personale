@@ -1,8 +1,6 @@
 <div class="app-shell">
-
   <header class="app-toolbar">
     <div class="toolbar-content">
-
       <a class="brand" routerLink="/" aria-label="Vai alla dashboard">
         <span class="brand-icon">
           <i class="pi pi-wallet"></i>
@@ -15,38 +13,58 @@
       </span>
 
       <a
+        *ngIf="auth.loggedIn && !loginPage"
         class="home-button"
         routerLink="/"
         title="Torna alla dashboard"
-        aria-label="Torna alla dashboard">
+        aria-label="Torna alla dashboard"
+      >
         <i class="pi pi-home"></i>
       </a>
 
+      <a
+        *ngIf="auth.loggedIn"
+        class="home-button"
+        routerLink="/profilo"
+        aria-label="Profilo"
+        title="Profilo"
+      >
+        <i class="pi pi-user"></i>
+      </a>
+      <button
+        *ngIf="auth.loggedIn"
+        class="home-button"
+        type="button"
+        (click)="auth.logout()"
+        aria-label="Esci"
+        title="Esci"
+      >
+        <i class="pi pi-sign-out"></i>
+      </button>
     </div>
   </header>
 
   <main class="app-main">
     <router-outlet></router-outlet>
   </main>
-
 </div>
 
 <!-- NOTIFICHE GLOBALI: IN BASSO AL CENTRO -->
 
 <div class="global-toast-container" aria-live="polite">
-
   <div
-    *ngFor="let notifica of (notifiche$ | async)"
+    *ngFor="let notifica of notifiche$ | async"
     class="global-toast"
     [class.global-toast-success]="notifica.tipo === 'successo'"
     [class.global-toast-error]="notifica.tipo === 'errore'"
-    [attr.role]="notifica.tipo === 'errore' ? 'alert' : 'status'">
-
+    [attr.role]="notifica.tipo === 'errore' ? 'alert' : 'status'"
+  >
     <i
       class="pi global-toast-icon"
-      [ngClass]="notifica.tipo === 'successo'
-        ? 'pi-check-circle'
-        : 'pi-times-circle'">
+      [ngClass]="
+        notifica.tipo === 'successo' ? 'pi-check-circle' : 'pi-times-circle'
+      "
+    >
     </i>
 
     <div class="global-toast-text">
@@ -58,10 +76,9 @@
       type="button"
       class="global-toast-close"
       aria-label="Chiudi notifica"
-      (click)="chiudiNotifica(notifica.id)">
+      (click)="chiudiNotifica(notifica.id)"
+    >
       <i class="pi pi-times"></i>
     </button>
-
   </div>
-
 </div>

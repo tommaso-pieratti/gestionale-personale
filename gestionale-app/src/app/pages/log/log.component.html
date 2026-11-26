@@ -1,0 +1,81 @@
+<button
+  *ngIf="detail"
+  type="button"
+  class="action"
+  [disabled]="busy"
+  (click)="loadProfile()"
+>
+  ‹ Utenti
+</button>
+<header>
+  <h1>{{ detail ? profile?.nome + " " + profile?.cognome : "Log" }}</h1>
+  <button
+    type="button"
+    class="action danger icon-action"
+    aria-label="Svuota storico log"
+    [disabled]="busy || !profile"
+    (click)="confirm.showModal()"
+  >
+    <i class="pi pi-trash" aria-hidden="true"></i>
+  </button>
+</header>
+<button
+  *ngIf="!detail && profile as user"
+  type="button"
+  class="user"
+  [disabled]="busy"
+  (click)="open()"
+>
+  <strong>{{ user.nome }} {{ user.cognome }}</strong>
+  <span>{{
+    user.username ? "@" + user.username : "Username Telegram non impostato"
+  }}</span>
+  <span>ID Telegram {{ user.telegramId || "—" }}</span>
+  <strong>{{ user.total }} log</strong>
+</button>
+<ng-container *ngIf="detail">
+  <article *ngFor="let entry of entries">
+    <strong>{{ entry.action }}</strong>
+    <small
+      >{{ date(entry.time) }} ·
+      {{
+        entry.source === "telegram" ? "Telegram · ID " + entry.who : "Localhost"
+      }}</small
+    >
+    <p>{{ entry.description }}</p>
+  </article>
+  <p *ngIf="!busy && !error && !entries.length">Nessuna azione registrata.</p>
+  <button
+    *ngIf="next"
+    type="button"
+    class="action"
+    [disabled]="busy"
+    (click)="load()"
+  >
+    Carica precedenti
+  </button>
+</ng-container>
+<p *ngIf="busy" role="status">Caricamento…</p>
+<p *ngIf="error" role="alert">{{ error }}</p>
+<dialog #confirm aria-labelledby="conferma-log">
+  <h2 id="conferma-log">Svuotare lo storico?</h2>
+  <p>Eliminerai tutti i log del tuo profilo. L’operazione sarà registrata.</p>
+  <div class="actions">
+    <button
+      type="button"
+      class="action"
+      [disabled]="busy"
+      (click)="confirm.close()"
+    >
+      Annulla
+    </button>
+    <button
+      type="button"
+      class="action danger"
+      [disabled]="busy"
+      (click)="clear(confirm)"
+    >
+      Elimina log
+    </button>
+  </div>
+</dialog>

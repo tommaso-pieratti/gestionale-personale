@@ -10,13 +10,16 @@ export interface ApiStatus {
 }
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ApiService {
-
   private readonly apiUrl = '/api';
 
   constructor(private http: HttpClient) {}
+
+  registraPagina(pagina: string): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/log/eventi-locali`, { pagina });
+  }
 
   getStatus(): Observable<ApiStatus> {
     return this.http.get<ApiStatus>(`${this.apiUrl}/status`);

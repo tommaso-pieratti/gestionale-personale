@@ -1,156 +1,52 @@
-
 <section class="archivio">
-
   <!-- INTESTAZIONE -->
 
-  <header class="archivio-header">
+  <header
+    *ngIf="!api.sessioneTelegram || !categoriaTelegramAperta"
+    class="archivio-header"
+  >
     <div class="header-identita">
       <div class="header-icona">
         <i class="pi pi-folder"></i>
       </div>
 
       <div>
-        <div class="header-etichetta">
-          GESTIONALE PERSONALE
-        </div>
+        <div class="header-etichetta">GESTIONALE PERSONALE</div>
 
         <h1>Archivio Documenti</h1>
 
-        <p>
-          Tutti i tuoi documenti, organizzati e protetti.
-        </p>
+        <p>Tutti i tuoi documenti, organizzati e protetti.</p>
       </div>
     </div>
-
-    <button
-      *ngIf="api.autenticato"
-      type="button"
-      class="btn-blocca"
-      (click)="esci()">
-
-      <i class="pi pi-lock"></i>
-      Blocca archivio
-    </button>
   </header>
 
   <!-- MESSAGGI -->
 
-  <div
-    *ngIf="errore"
-    class="avviso errore"
-    role="alert">
-
+  <div *ngIf="errore" class="avviso errore" role="alert">
     <i class="pi pi-exclamation-circle"></i>
     <span>{{ errore }}</span>
   </div>
 
-  <div
-    *ngIf="messaggio"
-    class="avviso successo"
-    role="status">
-
+  <div *ngIf="messaggio" class="avviso successo" role="status">
     <i class="pi pi-check-circle"></i>
     <span>{{ messaggio }}</span>
   </div>
 
-  <!-- ACCESSO -->
-
-  <div
-    *ngIf="!api.autenticato"
-    class="accesso-wrapper">
-
-    <div class="accesso-card">
-
-      <div class="accesso-icona">
-        <i class="pi pi-lock"></i>
-      </div>
-
-      <h2>Il tuo archivio è protetto</h2>
-
-      <p>
-        Inserisci la password per accedere ai tuoi
-        documenti, fotografie e archivi ZIP.
-      </p>
-
-      <form (ngSubmit)="accedi()">
-
-        <label for="passwordArchivio">
-          Password archivio
-        </label>
-
-        <div class="password-wrapper">
-
-          <input
-            id="passwordArchivio"
-            name="password"
-            [type]="mostraPassword ? 'text' : 'password'"
-            [(ngModel)]="password"
-            placeholder="Inserisci la password"
-            autocomplete="off"
-            required
-          />
-
-          <button
-            type="button"
-            class="mostra-password"
-            (click)="mostraPassword = !mostraPassword"
-            [attr.aria-label]="
-              mostraPassword
-                ? 'Nascondi password'
-                : 'Mostra password'
-            ">
-
-            <i
-              class="pi"
-              [ngClass]="
-                mostraPassword
-                  ? 'pi-eye-slash'
-                  : 'pi-eye'
-              ">
-            </i>
-          </button>
-
-        </div>
-
-        <button
-          type="submit"
-          class="btn-primario btn-accesso"
-          [disabled]="occupato || !password">
-
-          <i class="pi pi-unlock"></i>
-
-          {{
-            occupato
-              ? 'Verifica in corso...'
-              : 'Sblocca archivio'
-          }}
-        </button>
-
-      </form>
-
-      <div class="accesso-sicurezza">
-        <i class="pi pi-shield"></i>
-        Documenti cifrati con AES-256-GCM
-      </div>
-
-    </div>
-  </div>
-
-  <!-- ARCHIVIO SBLOCCATO -->
-
-  <ng-container *ngIf="api.autenticato">
-
+  <ng-container>
     <!-- CATEGORIE -->
 
     <nav
+      *ngIf="!api.sessioneTelegram || !categoriaTelegramAperta"
       class="categorie-tabs"
-      aria-label="Categorie archivio">
-
+      aria-label="Categorie archivio"
+    >
       <button
         type="button"
-        [class.attivo]="categoria === 'pdf'"
-        (click)="cambiaCategoria('pdf')">
-
+        [class.attivo]="!api.sessioneTelegram && categoria === 'pdf'"
+        [attr.aria-pressed]="!api.sessioneTelegram && categoria === 'pdf'"
+        [disabled]="occupato"
+        (click)="cambiaCategoria('pdf')"
+      >
         <i class="pi pi-file-pdf"></i>
         PDF
 
@@ -161,9 +57,11 @@
 
       <button
         type="button"
-        [class.attivo]="categoria === 'foto'"
-        (click)="cambiaCategoria('foto')">
-
+        [class.attivo]="!api.sessioneTelegram && categoria === 'foto'"
+        [attr.aria-pressed]="!api.sessioneTelegram && categoria === 'foto'"
+        [disabled]="occupato"
+        (click)="cambiaCategoria('foto')"
+      >
         <i class="pi pi-image"></i>
         Foto
 
@@ -174,9 +72,11 @@
 
       <button
         type="button"
-        [class.attivo]="categoria === 'zip'"
-        (click)="cambiaCategoria('zip')">
-
+        [class.attivo]="!api.sessioneTelegram && categoria === 'zip'"
+        [attr.aria-pressed]="!api.sessioneTelegram && categoria === 'zip'"
+        [disabled]="occupato"
+        (click)="cambiaCategoria('zip')"
+      >
         <i class="pi pi-file"></i>
         ZIP
 
@@ -184,27 +84,30 @@
           {{ totaleZip }}
         </span>
       </button>
-
     </nav>
 
     <!-- PANNELLO PRINCIPALE -->
 
-    <section class="pannello archivio-contenuto">
-
+    <a
+      *ngIf="api.sessioneTelegram && categoriaTelegramAperta && !cartellaAperta"
+      class="btn-secondario"
+      routerLink="/archivio-documenti"
+      >‹ Categorie</a
+    >
+    <section
+      *ngIf="!api.sessioneTelegram || categoriaTelegramAperta"
+      class="pannello archivio-contenuto"
+      [class.archivio-mini]="api.sessioneTelegram"
+    >
       <div class="contenuto-header">
-
         <div>
-
           <!-- PERCORSO -->
 
           <div
-            *ngIf="cartellaAperta"
-            class="breadcrumb">
-
-            <button
-              type="button"
-              (click)="tornaAlleCartelle()">
-
+            *ngIf="cartellaAperta && !api.sessioneTelegram"
+            class="breadcrumb"
+          >
+            <button type="button" (click)="tornaAlleCartelle()">
               <i class="pi pi-arrow-left"></i>
               {{ titoloCategoria }}
             </button>
@@ -214,47 +117,64 @@
             <span>
               {{ cartellaAperta.nome }}
             </span>
-
           </div>
 
           <h2>
-            {{
-              cartellaAperta
-                ? cartellaAperta.nome
-                : titoloCategoria
-            }}
+            {{ cartellaAperta ? cartellaAperta.nome : titoloCategoria }}
           </h2>
 
-          <p>
+          <p *ngIf="!api.sessioneTelegram">
             {{
               cartellaAperta
-                ? 'Documenti contenuti in questa cartella.'
+                ? "Documenti contenuti in questa cartella."
                 : descrizioneCategoria
             }}
           </p>
-
+          <p
+            *ngIf="api.sessioneTelegram && !caricamento"
+            class="archivio-count"
+          >
+            {{
+              cartellaAperta
+                ? numeroFileCartella(cartellaAperta.id)
+                : documentiCategoria.length
+            }}
+            file
+          </p>
         </div>
 
         <!-- AZIONI PRINCIPALI -->
 
         <div class="header-azioni">
-
           <button
             type="button"
             class="btn-secondario"
             (click)="scaricaTutto()"
-            [disabled]="caricamento || occupato || downloadZipInCorso || documentiDaEsportare.length === 0"
-            [attr.aria-label]="'Scarica tutto in ZIP: ' + documentiDaEsportare.length + ' file'">
-            <i class="pi" [ngClass]="downloadZipInCorso ? 'pi-spin pi-spinner' : 'pi-download'"></i>
-            {{ downloadZipInCorso ? 'Preparazione ZIP...' : 'Scarica tutto' }}
+            [disabled]="
+              caricamento ||
+              occupato ||
+              downloadZipInCorso ||
+              documentiDaEsportare.length === 0
+            "
+            [attr.aria-label]="
+              'Scarica tutto in ZIP: ' + documentiDaEsportare.length + ' file'
+            "
+          >
+            <i
+              class="pi"
+              [ngClass]="
+                downloadZipInCorso ? 'pi-spin pi-spinner' : 'pi-download'
+              "
+            ></i>
+            {{ downloadZipInCorso ? "Preparazione ZIP..." : "Scarica tutto" }}
           </button>
 
           <button
             type="button"
             class="btn-secondario"
             (click)="aggiorna()"
-            [disabled]="caricamento || occupato">
-
+            [disabled]="caricamento || occupato"
+          >
             <i class="pi pi-refresh"></i>
             Aggiorna
           </button>
@@ -263,45 +183,51 @@
             *ngIf="!cartellaAperta"
             type="button"
             class="btn-secondario"
-            (click)="nuovaCartella()"
-            [disabled]="caricamento || occupato">
-
+            (click)="nuovaCartella(creaCartellaDialog)"
+            [disabled]="caricamento || occupato"
+          >
             <i class="pi pi-folder"></i>
             Nuova cartella
           </button>
 
-          <label
-            class="btn-primario btn-aggiungi"
-            [class.disabilitato]="occupato || caricamento">
+          <button
+            type="button"
+            class="btn-primario"
+            [disabled]="occupato || caricamento"
+            (click)="uploadPicker.click()"
+          >
+            <i class="pi pi-plus" aria-hidden="true"></i>
+            {{
+              categoria === "foto"
+                ? "Carica foto"
+                : categoria === "pdf"
+                  ? "Carica PDF"
+                  : "Carica ZIP"
+            }}
+          </button>
 
-            <i class="pi pi-plus"></i>
-            Aggiungi file
-
-            <input
-              type="file"
-              [accept]="
-                categoria === 'pdf'
-                  ? '.pdf,application/pdf'
-                  : categoria === 'foto'
-                    ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
-                    : '.zip,application/zip,application/x-zip-compressed'
-              "
-              [disabled]="occupato || caricamento"
-              (change)="selezionaFile($event)"
-            />
-
-          </label>
-
+          <input
+            #uploadPicker
+            type="file"
+            multiple
+            hidden
+            [accept]="
+              categoria === 'pdf'
+                ? '.pdf,application/pdf'
+                : categoria === 'foto'
+                  ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
+                  : '.zip,application/zip,application/x-zip-compressed'
+            "
+            [disabled]="occupato || caricamento"
+            (change)="selezionaFile($event)"
+          />
         </div>
-
       </div>
 
       <!-- RICERCA -->
 
       <div class="strumenti">
-
         <div class="ricerca-wrapper">
-
           <i class="pi pi-search"></i>
 
           <input
@@ -311,199 +237,113 @@
             placeholder="Cerca un file..."
             aria-label="Cerca un file"
           />
-
         </div>
 
-        <span class="conteggio-file">
-          {{ documentiVisibili.length }} file
+        <span
+          class="conteggio-file"
+          *ngIf="!api.sessioneTelegram || ricerca.trim()"
+        >
+          {{ documentiVisibili.length }}
+          {{ api.sessioneTelegram ? "risultati" : "file" }}
         </span>
-
       </div>
-
-      <!-- FORM NUOVA CARTELLA -->
-
-      <form
-        *ngIf="mostraFormCartella"
-        class="form-cartella"
-        (ngSubmit)="creaCartella()">
-
-        <div class="form-cartella-icona">
-          <i class="pi pi-folder"></i>
-        </div>
-
-        <div class="form-cartella-campo">
-
-          <label for="nomeCartella">
-            Nome della nuova cartella
-          </label>
-
-          <input
-            id="nomeCartella"
-            name="nomeCartella"
-            type="text"
-            [(ngModel)]="nomeNuovaCartella"
-            placeholder="Es. Documenti personali"
-            maxlength="80"
-            [disabled]="occupato"
-            required
-          />
-
-        </div>
-
-        <button
-          type="submit"
-          class="btn-primario"
-          [disabled]="occupato || caricamento">
-
-          <i class="pi pi-check"></i>
-          Crea
-        </button>
-
-        <button
-          type="button"
-          class="btn-secondario"
-          (click)="annullaNuovaCartella()"
-          [disabled]="occupato">
-
-          Annulla
-        </button>
-
-      </form>
 
       <!-- CARTELLE -->
 
       <div
-        *ngIf="
-          !cartellaAperta &&
-          cartelleCategoria.length > 0
-        "
-        class="sezione-cartelle">
-
+        *ngIf="!cartellaAperta && cartelleCategoria.length > 0"
+        class="sezione-cartelle"
+      >
         <div class="sezione-titolo">
-
           <i class="pi pi-folder"></i>
           <h3>Le tue cartelle</h3>
-
         </div>
 
         <div class="cartelle-grid">
-
           <article
-            *ngFor="
-              let cartella of cartelleCategoria;
-              trackBy: trackByCartella
-            "
+            *ngFor="let cartella of cartelleCategoria; trackBy: trackByCartella"
             class="cartella-card"
-            [class.cartella-in-modifica]="
-              cartellaInModificaId === cartella.id
-            ">
-
+            [class.cartella-in-modifica]="cartellaInModificaId === cartella.id"
+          >
             <!-- PULSANTI CARTELLA -->
 
             <div class="cartella-azioni">
-
               <!-- MODALITÀ NORMALE -->
 
-              <ng-container
-                *ngIf="
-                  cartellaInModificaId !== cartella.id
-                ">
-
+              <ng-container *ngIf="cartellaInModificaId !== cartella.id">
                 <button
                   type="button"
                   class="cartella-azione modifica"
-                  [attr.aria-label]="
-                    'Modifica nome cartella ' + cartella.nome
-                  "
+                  [attr.aria-label]="'Modifica nome cartella ' + cartella.nome"
                   title="Modifica nome cartella"
                   [disabled]="occupato || caricamento"
-                  (click)="modificaCartella(cartella)">
-
+                  (click)="modificaCartella(cartella)"
+                >
                   <i class="pi pi-pencil"></i>
                 </button>
 
                 <button
                   type="button"
                   class="cartella-azione elimina"
-                  [attr.aria-label]="
-                    'Elimina cartella ' + cartella.nome
-                  "
+                  [attr.aria-label]="'Elimina cartella ' + cartella.nome"
                   title="Elimina cartella"
                   [disabled]="occupato || caricamento"
-                  (click)="eliminaCartella(cartella)">
-
+                  (click)="eliminaCartella(cartella)"
+                >
                   <i class="pi pi-trash"></i>
                 </button>
-
               </ng-container>
 
               <!-- MODALITÀ MODIFICA -->
 
-              <ng-container
-                *ngIf="
-                  cartellaInModificaId === cartella.id
-                ">
-
+              <ng-container *ngIf="cartellaInModificaId === cartella.id">
                 <button
                   type="button"
                   class="cartella-azione conferma"
-                  [attr.aria-label]="
-                    'Conferma modifica ' + cartella.nome
-                  "
+                  [attr.aria-label]="'Conferma modifica ' + cartella.nome"
                   title="Conferma modifica"
                   [disabled]="occupato || caricamento"
-                  (click)="confermaModificaCartella(cartella)">
-
+                  (click)="confermaModificaCartella(cartella)"
+                >
                   <i class="pi pi-check"></i>
                 </button>
 
                 <button
                   type="button"
                   class="cartella-azione annulla"
-                  [attr.aria-label]="
-                    'Annulla modifica ' + cartella.nome
-                  "
+                  [attr.aria-label]="'Annulla modifica ' + cartella.nome"
                   title="Annulla modifica"
                   [disabled]="occupato"
-                  (click)="annullaModificaCartella()">
-
+                  (click)="annullaModificaCartella()"
+                >
                   <i class="pi pi-times"></i>
                 </button>
-
               </ng-container>
-
             </div>
 
             <!-- CARTELLA NORMALE -->
 
             <button
-              *ngIf="
-                cartellaInModificaId !== cartella.id
-              "
+              *ngIf="cartellaInModificaId !== cartella.id"
               type="button"
               class="cartella-apri"
-              (click)="apriCartella(cartella)">
-
+              (click)="apriCartella(cartella)"
+            >
               <div class="cartella-icona">
                 <i class="pi pi-folder"></i>
               </div>
 
               <strong>{{ cartella.nome }}</strong>
 
-              <span>
-                {{ numeroFileCartella(cartella.id) }} file
-              </span>
-
+              <span> {{ numeroFileCartella(cartella.id) }} file </span>
             </button>
 
             <!-- CARTELLA IN MODIFICA -->
 
             <div
-              *ngIf="
-                cartellaInModificaId === cartella.id
-              "
-              class="cartella-edit">
-
+              *ngIf="cartellaInModificaId === cartella.id"
+              class="cartella-edit"
+            >
               <div class="cartella-icona">
                 <i class="pi pi-folder"></i>
               </div>
@@ -512,118 +352,79 @@
                 type="text"
                 class="cartella-nome-input"
                 [(ngModel)]="nomeCartellaInModifica"
-                [attr.aria-label]="
-                  'Nuovo nome della cartella ' + cartella.nome
-                "
+                [attr.aria-label]="'Nuovo nome della cartella ' + cartella.nome"
                 maxlength="80"
                 autocomplete="off"
                 [disabled]="occupato"
                 (keydown.enter)="
-                  $event.preventDefault();
-                  confermaModificaCartella(cartella)
+                  $event.preventDefault(); confermaModificaCartella(cartella)
                 "
                 (keydown.escape)="
-                  $event.preventDefault();
-                  annullaModificaCartella()
+                  $event.preventDefault(); annullaModificaCartella()
                 "
                 autofocus
               />
 
-              <span>
-                {{ numeroFileCartella(cartella.id) }} file
-              </span>
-
+              <span> {{ numeroFileCartella(cartella.id) }} file </span>
             </div>
-
           </article>
-
-          <!-- AGGIUNGI CARTELLA -->
-
-          <button
-            type="button"
-            class="cartella-card cartella-nuova"
-            (click)="nuovaCartella()"
-            [disabled]="occupato || caricamento">
-
-            <div class="cartella-icona">
-              <i class="pi pi-plus"></i>
-            </div>
-
-            <strong>
-              Aggiungi cartella
-            </strong>
-
-          </button>
-
         </div>
-
       </div>
 
       <!-- SEZIONE FILE -->
 
-      <div class="sezione-file">
-
+      <div
+        class="sezione-file"
+        *ngIf="
+          !api.sessioneTelegram ||
+          cartellaAperta ||
+          documentiVisibili.length ||
+          ricerca.trim() ||
+          !cartelleCategoria.length
+        "
+      >
         <div class="sezione-titolo">
-
           <i class="pi pi-file"></i>
 
           <h3>
-            {{
-              cartellaAperta
-                ? 'File della cartella'
-                : 'File senza cartella'
-            }}
+            {{ cartellaAperta ? "File della cartella" : "File senza cartella" }}
           </h3>
-
         </div>
 
         <!-- DRAG & DROP -->
 
         <div
+          *ngIf="!api.sessioneTelegram"
           class="upload-rapido"
           [class.drag-active]="trascinamentoAttivo"
           (dragover)="trascinaSopra($event)"
           (dragleave)="trascinaFuori($event)"
-          (drop)="rilasciaFile($event)">
-
+          (drop)="rilasciaFile($event)"
+        >
           <i class="pi pi-cloud-upload"></i>
 
           <span>
-            Trascina qui un file per caricarlo
+            {{
+              occupato ? "Caricamento in corso…" : "Trascina qui uno o più file"
+            }}
           </span>
 
-          <small>
-            {{
-              categoria === 'pdf'
-                ? 'PDF · Massimo 15 MB'
-                : categoria === 'foto'
-                  ? 'JPG, PNG, WebP · Massimo 15 MB'
-                  : 'ZIP · Massimo 100 MB'
-            }}
-          </small>
-
+          <small> PDF e immagini fino a 15 MB · ZIP fino a 100 MB </small>
         </div>
 
         <!-- CARICAMENTO -->
 
-        <div
-          *ngIf="caricamento"
-          class="caricamento">
-
+        <div *ngIf="caricamento" class="caricamento">
           <i class="pi pi-spin pi-spinner"></i>
           Caricamento documenti...
-
         </div>
 
         <!-- STATO VUOTO -->
 
         <div
-          *ngIf="
-            !caricamento &&
-            documentiVisibili.length === 0
-          "
-          class="stato-vuoto">
-
+          *ngIf="!caricamento && documentiVisibili.length === 0"
+          class="stato-vuoto"
+        >
           <div class="vuoto-icona">
             <i class="pi pi-folder-open"></i>
           </div>
@@ -633,175 +434,143 @@
           <p>
             {{
               ricerca
-                ? 'Prova a modificare la ricerca.'
-                : 'Aggiungi un file per iniziare.'
+                ? "Prova a modificare la ricerca."
+                : "Aggiungi un file per iniziare."
             }}
           </p>
-
         </div>
 
         <!-- DOCUMENTI -->
-
         <div
           *ngIf="documentiVisibili.length > 0"
-          class="documenti-grid">
-
+          class="documenti-grid"
+          [class.foto-grid]="categoria === 'foto'"
+        >
           <article
-            *ngFor="
-              let doc of documentiVisibili;
-              trackBy: trackByDocumento
-            "
-            class="documento-card">
-
+            *ngFor="let doc of documentiVisibili; trackBy: trackByDocumento"
+            class="documento-card"
+          >
             <!-- ICONA FILE -->
 
-            <div
-              class="documento-preview"
-              [class.pdf]="
-                doc.mimeType === 'application/pdf'
-              "
-              [class.foto]="
-                doc.mimeType.startsWith('image/')
-              ">
-
-              <ng-container *ngIf="doc.mimeType.startsWith('image/'); else iconaFile">
-                <div #miniaturaElemento class="miniatura-contenitore"
-                     [attr.data-miniatura-id]="doc.id">
-                  <img *ngIf="miniatureUrl[doc.id]"
-                       class="miniatura-immagine"
-                       [src]="miniatureUrl[doc.id]"
-                       [alt]="doc.nomeOriginale"
-                       loading="lazy" decoding="async" />
-                  <i *ngIf="!miniatureUrl[doc.id]" class="pi pi-image miniatura-segnaposto"></i>
-                </div>
+            <button
+              type="button"
+              class="documento-preview documento-quadrato"
+              [class.documento-tipo]="categoria !== 'foto'"
+              [class.pdf]="categoria === 'pdf'"
+              [class.documento-foto]="categoria === 'foto'"
+              [attr.aria-label]="'Apri ' + doc.nomeOriginale"
+              (click)="anteprima(doc)"
+            >
+              <ng-container *ngIf="categoria === 'foto'; else iconaFile">
+                <span
+                  #miniaturaElemento
+                  class="miniatura-contenitore"
+                  [attr.data-miniatura-id]="doc.id"
+                >
+                  <img
+                    *ngIf="miniatureUrl[doc.id]"
+                    class="miniatura-immagine"
+                    [src]="miniatureUrl[doc.id]"
+                    [alt]="doc.nomeOriginale"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <i
+                    *ngIf="!miniatureUrl[doc.id]"
+                    [class]="iconaDocumento(doc)"
+                    aria-hidden="true"
+                  ></i>
+                </span>
               </ng-container>
               <ng-template #iconaFile>
-                <i [class]="iconaDocumento(doc)"></i>
+                <span class="documento-tipo-icona" aria-hidden="true">
+                  <i
+                    [class]="
+                      categoria === 'pdf' ? 'pi pi-file-pdf' : 'pi pi-box'
+                    "
+                  ></i>
+                  {{ categoria === "pdf" ? "PDF" : "ZIP" }}
+                </span>
               </ng-template>
-
-            </div>
+            </button>
 
             <!-- INFORMAZIONI -->
 
             <div class="documento-info">
-
               <h4 [title]="doc.nomeOriginale">
                 {{ doc.nomeOriginale }}
               </h4>
 
               <div class="documento-meta">
-
                 {{ dimensione(doc.dimensioneOriginale) }}
 
                 <span>·</span>
 
-                {{ doc.creatoIl | date:'dd/MM/yyyy' }}
-
+                {{ doc.creatoIl | date: "dd/MM/yyyy · HH:mm:ss" }}
               </div>
-
-              <label
-                class="sposta-label"
-                [attr.for]="'sposta-' + doc.id">
-
-                Sposta in:
-              </label>
-
-              <select
-                [id]="'sposta-' + doc.id"
-                [ngModel]="doc.cartellaId || ''"
-                (ngModelChange)="spostaDocumento(doc, $event)"
-                [disabled]="occupato || caricamento">
-
-                <option value="">
-                  Senza cartella
-                </option>
-
-                <option
-                  *ngFor="
-                    let cartella of cartelleCategoria
-                  "
-                  [value]="cartella.id">
-
-                  {{ cartella.nome }}
-
-                </option>
-
-              </select>
-
             </div>
 
             <!-- AZIONI DOCUMENTO -->
 
             <div class="documento-azioni">
-
-              <button
-                *ngIf="categoria !== 'zip'"
-                type="button"
-                title="Anteprima"
-                (click)="anteprima(doc)">
-
-                <i class="pi pi-eye"></i>
-                Apri
-              </button>
-
               <button
                 type="button"
-                title="Scarica"
-                (click)="scarica(doc)">
-
-                <i class="pi pi-download"></i>
-                Scarica
+                aria-label="Modifica"
+                [disabled]="occupato"
+                (click)="modificaDocumento(doc, modificaFile)"
+              >
+                <i class="pi pi-pencil" aria-hidden="true"></i>
+                <span class="azione-testo">Modifica</span>
               </button>
 
               <button
                 type="button"
                 class="elimina-btn"
                 title="Elimina"
+                aria-label="Elimina"
                 [disabled]="occupato || caricamento"
-                (click)="elimina(doc)">
-
+                (click)="elimina(doc)"
+              >
                 <i class="pi pi-trash"></i>
-                Elimina
+                <span class="azione-testo">Elimina</span>
               </button>
 
+              <button
+                type="button"
+                title="Scarica"
+                aria-label="Scarica"
+                (click)="scarica(doc)"
+              >
+                <i class="pi pi-download"></i>
+                <span class="azione-testo">Scarica</span>
+              </button>
             </div>
-
           </article>
-
         </div>
-
       </div>
-
     </section>
 
     <!-- FOOTER -->
 
-    <footer class="archivio-footer">
-
+    <footer *ngIf="!api.sessioneTelegram" class="archivio-footer">
       <i class="pi pi-shield"></i>
 
       I file sono conservati cifrati nel database.
-
     </footer>
-
   </ng-container>
 
   <!-- FINE ARCHIVIO SBLOCCATO -->
 
   <!-- MODALE SCELTA CARTELLA CARICAMENTO -->
 
-  <div
-    *ngIf="mostraSelezioneCartella"
-    class="modal-overlay">
-
+  <div *ngIf="mostraSelezioneCartella" class="modal-overlay">
     <div
       class="dialog-card"
       role="dialog"
       aria-modal="true"
-      aria-label="Carica documento">
-
+      aria-label="Carica documento"
+    >
       <div class="dialog-header">
-
         <h2>Carica documento</h2>
 
         <button
@@ -809,20 +578,20 @@
           class="chiudi-modal"
           aria-label="Chiudi"
           (click)="annullaCaricamento()"
-          [disabled]="occupato">
-
+          [disabled]="occupato"
+        >
           <i class="pi pi-times"></i>
         </button>
-
       </div>
 
       <div class="dialog-body">
-
         <p class="nome-file">
-
           <i class="pi pi-file"></i>
-          {{ fileDaCaricare?.name }}
-
+          {{
+            fileDaCaricare.length === 1
+              ? fileDaCaricare[0].name
+              : fileDaCaricare.length + " file selezionati"
+          }}
         </p>
 
         <label for="cartellaDestinazione">
@@ -832,39 +601,30 @@
         <select
           id="cartellaDestinazione"
           [(ngModel)]="cartellaDestinazioneId"
-          [disabled]="occupato">
-
-          <option value="">
-            Senza cartella
-          </option>
+          [disabled]="occupato"
+        >
+          <option value="">Senza cartella</option>
 
           <option
-            *ngFor="
-              let cartella of cartelleCategoria
-            "
-            [value]="cartella.id">
-
+            *ngFor="let cartella of cartelleCategoria"
+            [value]="cartella.id"
+          >
             {{ cartella.nome }}
-
           </option>
-
         </select>
 
         <p class="dialog-nota">
-          Il documento sarà cifrato prima di essere
-          conservato nel database.
+          Il documento sarà cifrato prima di essere conservato nel database.
         </p>
-
       </div>
 
       <div class="dialog-azioni">
-
         <button
           type="button"
           class="btn-secondario"
           (click)="annullaCaricamento()"
-          [disabled]="occupato">
-
+          [disabled]="occupato"
+        >
           Annulla
         </button>
 
@@ -872,47 +632,35 @@
           type="button"
           class="btn-primario"
           (click)="confermaCaricamento()"
-          [disabled]="occupato">
-
+          [disabled]="occupato"
+        >
           <i
             class="pi"
-            [ngClass]="
-              occupato
-                ? 'pi-spin pi-spinner'
-                : 'pi-cloud-upload'
-            ">
+            [ngClass]="occupato ? 'pi-spin pi-spinner' : 'pi-cloud-upload'"
+          >
           </i>
 
-          {{
-            occupato
-              ? 'Caricamento...'
-              : 'Carica file'
-          }}
-
+          {{ occupato ? "Caricamento..." : "Carica file" }}
         </button>
-
       </div>
-
     </div>
-
   </div>
 
   <!-- ANTEPRIMA PDF E FOTO -->
 
   <div
-    *ngIf="anteprimaUrl"
+    *ngIf="anteprimaUrl || anteprimaZip"
     class="modal-overlay"
-    (click)="chiudiAnteprima()">
-
+    (click)="chiudiAnteprima()"
+  >
     <div
       class="anteprima-modal"
       role="dialog"
       aria-modal="true"
       aria-label="Anteprima documento"
-      (click)="$event.stopPropagation()">
-
+      (click)="$event.stopPropagation()"
+    >
       <div class="anteprima-header">
-
         <strong>
           {{ anteprimaNome }}
         </strong>
@@ -921,14 +669,35 @@
           type="button"
           class="chiudi-modal"
           aria-label="Chiudi anteprima"
-          (click)="chiudiAnteprima()">
-
+          (click)="chiudiAnteprima()"
+        >
           <i class="pi pi-times"></i>
         </button>
-
       </div>
 
       <div class="anteprima-contenuto">
+        <ng-container *ngIf="anteprimaZip as zip">
+          <p>{{ zip.total }} elementi nello ZIP</p>
+          <ul class="zip-entries">
+            <li *ngFor="let voce of zip.files">{{ voce }}</li>
+          </ul>
+          <div class="record-actions" *ngIf="paginaZip || zip.hasNext">
+            <button
+              type="button"
+              *ngIf="paginaZip"
+              (click)="apriPaginaZip(paginaZip - 1)"
+            >
+              Precedente
+            </button>
+            <button
+              type="button"
+              *ngIf="zip.hasNext"
+              (click)="apriPaginaZip(paginaZip + 1)"
+            >
+              Successiva
+            </button>
+          </div>
+        </ng-container>
 
         <img
           *ngIf="anteprimaTipo.startsWith('image/')"
@@ -939,13 +708,108 @@
         <iframe
           *ngIf="anteprimaTipo === 'application/pdf'"
           [src]="anteprimaUrl"
-          title="Anteprima PDF">
+          title="Anteprima PDF"
+        >
         </iframe>
-
       </div>
-
     </div>
-
   </div>
-
 </section>
+
+<dialog
+  #modificaFile
+  class="modifica-file-dialog"
+  aria-labelledby="titolo-modifica-file"
+  (close)="documentoInModifica = null"
+  (cancel)="occupato && $event.preventDefault()"
+>
+  <h2 id="titolo-modifica-file">Modifica file</h2>
+  <form (ngSubmit)="salvaDocumento(modificaFile)">
+    <div class="dialog-body modifica-file-fields">
+      <label for="modifica-file-nome">Nome file</label>
+      <input
+        id="modifica-file-nome"
+        name="nome"
+        [(ngModel)]="nuovoNomeDocumento"
+        maxlength="255"
+        [disabled]="occupato"
+        required
+        autofocus
+      />
+      <label for="modifica-file-cartella">Cartella</label>
+      <select
+        id="modifica-file-cartella"
+        name="cartella"
+        [(ngModel)]="nuovaCartellaDocumento"
+        [disabled]="occupato"
+      >
+        <option value="">Senza cartella</option>
+        <option
+          *ngFor="let cartella of cartelleCategoria"
+          [value]="cartella.id"
+        >
+          {{ cartella.nome }}
+        </option>
+      </select>
+      <p *ngIf="errore" class="avviso errore" role="alert">{{ errore }}</p>
+    </div>
+    <div class="modifica-file-actions">
+      <button
+        type="button"
+        class="btn-secondario"
+        [disabled]="occupato"
+        (click)="modificaFile.close()"
+      >
+        Annulla
+      </button>
+      <button
+        type="submit"
+        class="btn-primario"
+        [disabled]="occupato || !nuovoNomeDocumento.trim()"
+      >
+        Salva
+      </button>
+    </div>
+  </form>
+</dialog>
+
+<dialog
+  #creaCartellaDialog
+  class="modifica-file-dialog"
+  aria-labelledby="titolo-nuova-cartella"
+  (cancel)="occupato && $event.preventDefault()"
+>
+  <h2 id="titolo-nuova-cartella">Nuova cartella</h2>
+  <form (ngSubmit)="creaCartella(creaCartellaDialog)">
+    <div class="dialog-body modifica-file-fields">
+      <label for="nome-nuova-cartella">Nome della cartella</label>
+      <input
+        id="nome-nuova-cartella"
+        name="nomeCartella"
+        [(ngModel)]="nomeNuovaCartella"
+        maxlength="80"
+        [disabled]="occupato"
+        required
+        autofocus
+      />
+      <p *ngIf="errore" class="avviso errore" role="alert">{{ errore }}</p>
+    </div>
+    <div class="modifica-file-actions">
+      <button
+        type="button"
+        class="btn-secondario"
+        [disabled]="occupato"
+        (click)="creaCartellaDialog.close()"
+      >
+        Annulla
+      </button>
+      <button
+        type="submit"
+        class="btn-primario"
+        [disabled]="occupato || !nomeNuovaCartella.trim()"
+      >
+        Crea
+      </button>
+    </div>
+  </form>
+</dialog>

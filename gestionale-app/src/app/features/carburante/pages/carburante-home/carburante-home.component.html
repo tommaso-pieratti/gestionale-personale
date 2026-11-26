@@ -1,4 +1,3 @@
-
 <div class="carburante-page">
   <div class="page-header">
     <h1>Carburante</h1>
@@ -85,7 +84,7 @@
           Totale speso
         </div>
         <div class="riepilogo-valore">
-          {{ totaleSpesoFiltrato | number:'1.2-2':'it' }} €
+          {{ totaleSpesoFiltrato | number: "1.2-2" : "it" }} €
         </div>
         <p class="riepilogo-dettaglio">Spesa dei rifornimenti selezionati</p>
       </p-card>
@@ -96,7 +95,7 @@
           Totale litri
         </div>
         <div class="riepilogo-valore">
-          {{ totaleLitriFiltrato | number:'1.3-3':'it' }} L
+          {{ totaleLitriFiltrato | number: "1.2-2" : "it" }} L
         </div>
         <p class="riepilogo-dettaglio">Litri dei rifornimenti selezionati</p>
       </p-card>
@@ -107,9 +106,11 @@
           Media €/L
         </div>
         <div class="riepilogo-valore">
-          {{ mediaEuroLitro !== null
-              ? (mediaEuroLitro | number:'1.3-3':'it') + ' €/L'
-              : '—' }}
+          {{
+            mediaEuroLitro !== null
+              ? (mediaEuroLitro | number: "1.3-3" : "it") + " €/L"
+              : "—"
+          }}
         </div>
         <p class="riepilogo-dettaglio">Media ponderata sul totale dei litri</p>
       </p-card>
@@ -117,8 +118,12 @@
 
     <p class="riepilogo-risultati">
       {{ rifornimentiRiepilogo.length }}
-      {{ rifornimentiRiepilogo.length === 1 ? 'rifornimento' : 'rifornimenti' }}
-      {{ filtroAnno !== null || filtroAutoId !== null ? 'nei filtri selezionati' : 'registrati in totale' }}.
+      {{ rifornimentiRiepilogo.length === 1 ? "rifornimento" : "rifornimenti" }}
+      {{
+        filtroAnno !== null || filtroAutoId !== null
+          ? "nei filtri selezionati"
+          : "registrati in totale"
+      }}.
     </p>
   </section>
 
@@ -154,30 +159,30 @@
 
       <ng-template pTemplate="body" let-r>
         <tr>
-          <td>{{ r.dataRifornimento | date:'dd/MM/yyyy' }}</td>
-          <td>{{ r.auto?.targa?.trim() || r.auto?.nome || '—' }}</td>
-          <td>{{ +r.importo | number:'1.2-2':'it' }} €</td>
-          <td>{{ +r.litri | number:'1.2-2':'it' }}</td>
+          <td>{{ r.dataRifornimento | date: "dd/MM/yyyy" }}</td>
+          <td>{{ r.auto?.targa?.trim() || r.auto?.nome || "—" }}</td>
+          <td>{{ +r.importo | number: "1.2-2" : "it" }} €</td>
+          <td>{{ +r.litri | number: "1.2-2" : "it" }}</td>
           <td>
-            {{ +r.prezzoAlLitro | number:'1.3-3':'it' }}
+            {{ +r.prezzoAlLitro | number: "1.3-3" : "it" }}
           </td>
           <td>
             {{
-              r.tipoRifornimento === 'PIENO'
-                ? 'Pieno'
-                : r.tipoRifornimento === 'PARZIALE'
-                  ? 'Parziale'
-                  : '—'
+              r.tipoRifornimento === "PIENO"
+                ? "Pieno"
+                : r.tipoRifornimento === "PARZIALE"
+                  ? "Parziale"
+                  : "—"
             }}
           </td>
           <td>
             {{
               r.kmAttuali !== null
-                ? (r.kmAttuali | number:'1.0-0':'it')
-                : '—'
+                ? (r.kmAttuali | number: "1.0-0" : "it")
+                : "—"
             }}
           </td>
-          <td>{{ r.distributore || '—' }}</td>
+          <td>{{ r.distributore || "—" }}</td>
           <td>
             <div class="azioni">
               <p-button
@@ -200,28 +205,42 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="9" class="vuoto">
-            Nessun rifornimento registrato.
-          </td>
+          <td colspan="9" class="vuoto">Nessun rifornimento registrato.</td>
         </tr>
       </ng-template>
     </p-table>
 
-    <nav *ngIf="rifornimenti.length > 0" class="paginazione-rifornimenti" aria-label="Pagine dei rifornimenti">
-      <button type="button" class="paginazione-freccia"
+    <nav
+      *ngIf="rifornimenti.length > 0"
+      class="paginazione-rifornimenti"
+      aria-label="Pagine dei rifornimenti"
+    >
+      <button
+        type="button"
+        class="paginazione-freccia"
         [disabled]="paginaRifornimenti === 1"
-        (click)="vaiAPaginaRifornimenti(paginaRifornimenti - 1)">
+        (click)="vaiAPaginaRifornimenti(paginaRifornimenti - 1)"
+      >
         <i class="pi pi-chevron-left" aria-hidden="true"></i> Indietro
       </button>
 
       <div class="paginazione-centro">
-        <span class="paginazione-pagina">Pagina {{ paginaRifornimenti }} di {{ totalePagineRifornimenti }}</span>
-        <span class="paginazione-contatore">Movimenti {{ primoMovimento }}–{{ ultimoMovimento }} di {{ rifornimenti.length }}</span>
+        <span class="paginazione-pagina"
+          >Pagina {{ paginaRifornimenti }} di
+          {{ totalePagineRifornimenti }}</span
+        >
+        <span class="paginazione-contatore"
+          >Movimenti {{ primoMovimento }}–{{ ultimoMovimento }} di
+          {{ rifornimenti.length }}</span
+        >
       </div>
 
-      <button type="button" class="paginazione-freccia"
+      <button
+        type="button"
+        class="paginazione-freccia"
         [disabled]="paginaRifornimenti === totalePagineRifornimenti"
-        (click)="vaiAPaginaRifornimenti(paginaRifornimenti + 1)">
+        (click)="vaiAPaginaRifornimenti(paginaRifornimenti + 1)"
+      >
         Avanti <i class="pi pi-chevron-right" aria-hidden="true"></i>
       </button>
     </nav>
@@ -257,10 +276,10 @@
       <ng-template pTemplate="body" let-a>
         <tr>
           <td>{{ a.nome }}</td>
-          <td>{{ a.marca || '—' }}</td>
-          <td>{{ a.modello || '—' }}</td>
-          <td>{{ a.targa || '—' }}</td>
-          <td>{{ a.alimentazione || '—' }}</td>
+          <td>{{ a.marca || "—" }}</td>
+          <td>{{ a.modello || "—" }}</td>
+          <td>{{ a.targa || "—" }}</td>
+          <td>{{ a.alimentazione || "—" }}</td>
           <td>
             <div class="azioni">
               <p-button
@@ -283,9 +302,7 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="6" class="vuoto">
-            Nessuna auto registrata.
-          </td>
+          <td colspan="6" class="vuoto">Nessuna auto registrata.</td>
         </tr>
       </ng-template>
     </p-table>
@@ -354,11 +371,7 @@
 
     <div class="campo">
       <label for="auto-note">Note</label>
-      <textarea
-        id="auto-note"
-        rows="3"
-        [(ngModel)]="formAuto.note"
-      ></textarea>
+      <textarea id="auto-note" rows="3" [(ngModel)]="formAuto.note"></textarea>
     </div>
   </div>
 
@@ -374,9 +387,11 @@
 
 <!-- DIALOG RIFORNIMENTO -->
 <p-dialog
-  [header]="idRifornimentoModifica === null
-    ? 'Nuovo rifornimento'
-    : 'Modifica rifornimento'"
+  [header]="
+    idRifornimentoModifica === null
+      ? 'Nuovo rifornimento'
+      : 'Modifica rifornimento'
+  "
   [(visible)]="dialogRifornimento"
   [modal]="true"
   [style]="{ width: 'min(95vw, 560px)' }"
@@ -452,7 +467,7 @@
           mode="decimal"
           locale="it-IT"
           [minFractionDigits]="3"
-          [maxFractionDigits]="4"
+          [maxFractionDigits]="3"
           [min]="0.0001"
           [style]="{ width: '100%' }"
           [inputStyle]="{ width: '100%' }"
@@ -463,9 +478,11 @@
     <div class="prezzo-calcolato" aria-live="polite">
       Litri erogati:
       <strong>
-        {{ litriCalcolati !== null
-          ? (litriCalcolati | number:'1.2-2':'it') + ' L'
-          : '—' }}
+        {{
+          litriCalcolati !== null
+            ? (litriCalcolati | number: "1.2-2" : "it") + " L"
+            : "—"
+        }}
       </strong>
     </div>
 
@@ -529,13 +546,11 @@
 >
   <p>
     Vuoi eliminare l'auto
-    <strong>{{ autoDaEliminare?.nome }}</strong>?
+    <strong>{{ autoDaEliminare?.nome }}</strong
+    >?
   </p>
 
-  <p>
-    Se sono presenti rifornimenti associati, l'eliminazione
-    verrà bloccata.
-  </p>
+  <p>Se sono presenti rifornimenti associati, l'eliminazione verrà bloccata.</p>
 
   <ng-template pTemplate="footer">
     <p-button
@@ -561,13 +576,9 @@
   [modal]="true"
   [style]="{ width: 'min(95vw, 440px)' }"
 >
-  <p>
-    Vuoi eliminare definitivamente questo rifornimento?
-  </p>
+  <p>Vuoi eliminare definitivamente questo rifornimento?</p>
 
-  <p>
-    L'importo e i litri verranno rimossi dal riepilogo.
-  </p>
+  <p>L'importo e i litri verranno rimossi dal riepilogo.</p>
 
   <ng-template pTemplate="footer">
     <p-button

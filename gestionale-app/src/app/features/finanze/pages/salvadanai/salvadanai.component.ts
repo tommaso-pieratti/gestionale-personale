@@ -5,22 +5,19 @@ import {
   Salvadanaio,
   OperazioneSalvadanaio,
   RiepilogoSalvadanai,
-  CreaSalvadanaio
+  CreaSalvadanaio,
 } from '../../services/salvadanai-api.service';
 
-import {
-  NotificheService
-} from '../../../../core/services/notifiche.service';
+import { NotificheService } from '../../../../core/services/notifiche.service';
 
 type TipoDialogOperazione = 'ACCANTONAMENTO' | 'PRELIEVO';
 
 @Component({
   selector: 'app-salvadanai',
   templateUrl: './salvadanai.component.html',
-  styleUrls: ['./salvadanai.component.scss']
+  styleUrls: ['./salvadanai.component.scss'],
 })
 export class SalvadanaiComponent implements OnInit {
-
   salvadanai: Salvadanaio[] = [];
   riepilogo: RiepilogoSalvadanai | null = null;
   operazioni: OperazioneSalvadanaio[] = [];
@@ -30,6 +27,7 @@ export class SalvadanaiComponent implements OnInit {
   caricamentoStorico = false;
 
   mostraDialogCreazione = false;
+  salvadanaioInModifica: number | null = null;
   mostraDialogOperazione = false;
   mostraDialogStorico = false;
 
@@ -40,17 +38,17 @@ export class SalvadanaiComponent implements OnInit {
     nome: '',
     descrizione: '',
     obiettivo: '',
-    dataObiettivo: ''
+    dataObiettivo: '',
   };
 
   moduloOperazione = {
     importo: '',
-    nota: ''
+    nota: '',
   };
 
   constructor(
     private readonly salvadanaiApi: SalvadanaiApiService,
-    private readonly notificheService: NotificheService
+    private readonly notificheService: NotificheService,
   ) {}
 
   ngOnInit(): void {
@@ -68,7 +66,7 @@ export class SalvadanaiComponent implements OnInit {
       error: (errore) => {
         this.caricamento = false;
         this.mostraErrore(errore);
-      }
+      },
     });
   }
 
@@ -81,45 +79,52 @@ export class SalvadanaiComponent implements OnInit {
       error: (errore) => {
         this.caricamento = false;
         this.mostraErrore(errore);
-      }
+      },
     });
   }
 
   apriCreazione(): void {
+    this.salvadanaioInModifica = null;
     this.nuovo = {
       nome: '',
       descrizione: '',
       obiettivo: '',
-      dataObiettivo: ''
+      dataObiettivo: '',
     };
 
+    this.mostraDialogCreazione = true;
+  }
+
+  apriModifica(salvadanaio: Salvadanaio): void {
+    this.salvadanaioInModifica = salvadanaio.id;
+    this.nuovo = {
+      nome: salvadanaio.nome,
+      descrizione: salvadanaio.descrizione ?? '',
+      obiettivo: salvadanaio.obiettivo.replace('.', ','),
+      dataObiettivo: salvadanaio.dataObiettivo ?? '',
+    };
+    this.mostraDialogStorico = false;
     this.mostraDialogCreazione = true;
   }
 
   creaSalvadanaio(): void {
     const nome = this.nuovo.nome.trim();
 
-    const obiettivo = this.normalizzaImporto(
-      this.nuovo.obiettivo
-    );
+    const obiettivo = this.normalizzaImporto(this.nuovo.obiettivo);
 
     if (!nome || !obiettivo) {
-      this.notificheService.errore(
-        'Inserisci un nome e un obiettivo valido.'
-      );
+      this.notificheService.errore('Inserisci un nome e un obiettivo valido.');
       return;
     }
 
     if (this.inCentesimi(obiettivo) <= 0) {
-      this.notificheService.errore(
-        'L’obiettivo deve essere maggiore di zero.'
-      );
+      this.notificheService.errore('L’obiettivo deve essere maggiore di zero.');
       return;
     }
 
     const dati: CreaSalvadanaio = {
       nome,
-      obiettivo
+      obiettivo,
     };
 
     const descrizione = this.nuovo.descrizione.trim();
@@ -134,13 +139,18 @@ export class SalvadanaiComponent implements OnInit {
 
     this.salvataggio = true;
 
-    this.salvadanaiApi.creaSalvadanaio(dati).subscribe({
+    const modifica = this.salvadanaioInModifica;
+    const richiesta =
+      modifica === null
+        ? this.salvadanaiApi.creaSalvadanaio(dati)
+        : this.salvadanaiApi.modificaSalvadanaio(modifica, dati);
+    richiesta.subscribe({
       next: () => {
         this.salvataggio = false;
         this.mostraDialogCreazione = false;
 
         this.notificheService.successo(
-          'Salvadanaio creato correttamente.'
+          modifica === null ? 'Salvadanaio creato.' : 'Salvadanaio aggiornato.',
         );
 
         this.caricaDati();
@@ -148,20 +158,17 @@ export class SalvadanaiComponent implements OnInit {
       error: (errore) => {
         this.salvataggio = false;
         this.mostraErrore(errore);
-      }
+      },
     });
   }
 
-  apriOperazione(
-    salvadanaio: Salvadanaio,
-    tipo: TipoDialogOperazione
-  ): void {
+  apriOperazione(salvadanaio: Salvadanaio, tipo: TipoDialogOperazione): void {
     this.salvadanaioSelezionato = salvadanaio;
     this.tipoOperazione = tipo;
 
     this.moduloOperazione = {
       importo: '',
-      nota: ''
+      nota: '',
     };
 
     this.mostraDialogOperazione = true;
@@ -172,14 +179,10 @@ export class SalvadanaiComponent implements OnInit {
       return;
     }
 
-    const importo = this.normalizzaImporto(
-      this.moduloOperazione.importo
-    );
+    const importo = this.normalizzaImporto(this.moduloOperazione.importo);
 
     if (!importo || this.inCentesimi(importo) <= 0) {
-      this.notificheService.errore(
-        'Inserisci un importo maggiore di zero.'
-      );
+      this.notificheService.errore('Inserisci un importo maggiore di zero.');
       return;
     }
 
@@ -187,23 +190,21 @@ export class SalvadanaiComponent implements OnInit {
 
     if (this.tipoOperazione === 'ACCANTONAMENTO') {
       const disponibile = this.inCentesimi(
-        this.riepilogo?.disponibilitaLibera || '0'
+        this.riepilogo?.disponibilitaLibera || '0',
       );
 
       if (centesimi > disponibile) {
         this.notificheService.errore(
-          'L’importo supera la disponibilità libera.'
+          'L’importo supera la disponibilità libera.',
         );
         return;
       }
     } else {
-      const saldo = this.inCentesimi(
-        this.salvadanaioSelezionato.saldo
-      );
+      const saldo = this.inCentesimi(this.salvadanaioSelezionato.saldo);
 
       if (centesimi > saldo) {
         this.notificheService.errore(
-          'Non puoi prelevare più del saldo accantonato.'
+          'Non puoi prelevare più del saldo accantonato.',
         );
         return;
       }
@@ -229,7 +230,7 @@ export class SalvadanaiComponent implements OnInit {
         this.notificheService.successo(
           tipo === 'ACCANTONAMENTO'
             ? 'Importo accantonato correttamente.'
-            : 'Prelievo effettuato correttamente.'
+            : 'Prelievo effettuato correttamente.',
         );
 
         this.caricaDati();
@@ -237,7 +238,7 @@ export class SalvadanaiComponent implements OnInit {
       error: (errore) => {
         this.salvataggio = false;
         this.mostraErrore(errore);
-      }
+      },
     });
   }
 
@@ -255,7 +256,7 @@ export class SalvadanaiComponent implements OnInit {
       error: (errore) => {
         this.caricamentoStorico = false;
         this.mostraErrore(errore);
-      }
+      },
     });
   }
 
@@ -287,10 +288,7 @@ export class SalvadanaiComponent implements OnInit {
       return 0;
     }
 
-    return Math.min(
-      100,
-      Math.max(0, Math.round((saldo / obiettivo) * 100))
-    );
+    return Math.min(100, Math.max(0, Math.round((saldo / obiettivo) * 100)));
   }
 
   formattaEuro(importo: string | number): string {
@@ -298,7 +296,7 @@ export class SalvadanaiComponent implements OnInit {
 
     return new Intl.NumberFormat('it-IT', {
       style: 'currency',
-      currency: 'EUR'
+      currency: 'EUR',
     }).format(Number.isFinite(valore) ? valore : 0);
   }
 
@@ -347,9 +345,7 @@ export class SalvadanaiComponent implements OnInit {
 
     const euro = Number(parti[0] || '0');
 
-    const centesimi = Number(
-      (parti[1] || '').padEnd(2, '0').slice(0, 2)
-    );
+    const centesimi = Number((parti[1] || '').padEnd(2, '0').slice(0, 2));
 
     return euro * 100 + centesimi;
   }
@@ -357,11 +353,7 @@ export class SalvadanaiComponent implements OnInit {
   private mostraErrore(errore: unknown): void {
     let testo = 'Operazione non riuscita. Controlla il backend.';
 
-    if (
-      errore !== null &&
-      typeof errore === 'object' &&
-      'error' in errore
-    ) {
+    if (errore !== null && typeof errore === 'object' && 'error' in errore) {
       const risposta = (
         errore as {
           error?: {
