@@ -18,6 +18,9 @@ export enum TipoRifornimento {
 
 @Entity('carburante_rifornimenti')
 export class Rifornimento {
+  @Column({ name: 'utente_id', type: 'int', unsigned: true })
+  utenteId: number;
+
   @PrimaryGeneratedColumn({
     type: 'int',
     unsigned: true,
@@ -55,9 +58,17 @@ export class Rifornimento {
   @Column({
     type: 'decimal',
     precision: 12,
-    scale: 3,
+    scale: 2,
   })
   litri: string;
+
+  @Column({
+    name: 'prezzo_carburante',
+    type: 'decimal',
+    precision: 16,
+    scale: 3,
+  })
+  prezzoAlLitro: string;
 
   @Column({
     name: 'tipo_rifornimento',

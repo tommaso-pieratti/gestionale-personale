@@ -8,6 +8,9 @@ import {
 
 @Entity('conti')
 export class Conto {
+  @Column({ name: 'utente_id', type: 'int', unsigned: true })
+  utenteId: number;
+
   @PrimaryGeneratedColumn({
     type: 'int',
     unsigned: true,

@@ -1,3 +1,4 @@
+import { utenteCorrente } from '../identita';
 
 import {
   BadRequestException,
@@ -79,7 +80,7 @@ export class CarburanteService {
       throw new BadRequestException('Valore numerico non valido');
     }
 
-    const testo = String(valore).trim();
+    const testo = String(valore).trim().replace(',', '.');
     const parti = testo.match(/^(\d+)(?:\.(\d+))?$/);
 
     if (!parti) {
@@ -150,6 +151,7 @@ export class CarburanteService {
 
   private async validaRifornimento(
     dati: RifornimentoDto,
+    corrente?: Rifornimento,
   ): Promise<Partial<Rifornimento>> {
     if (!dati || typeof dati !== 'object' || Array.isArray(dati)) {
       throw new BadRequestException('Dati rifornimento non validi');
@@ -204,11 +206,24 @@ export class CarburanteService {
       kmAttuali = dati.kmAttuali;
     }
 
+    const importo = this.decimale(dati.importo, 12, 2);
+    const litriInseriti = BigInt(this.decimale(dati.litri, 13, 3).replace('.', ''));
+    const centilitri = (litriInseriti + 5n) / 10n;
+    const litri = this.decimale(`${centilitri / 100n}.${String(centilitri % 100n).padStart(2, '0')}`, 12, 2);
+
+    // I client precedenti possono ancora inviare solo importo e litri.
+    const centesimi = BigInt(importo.replace('.', ''));
+    const prezzoStimato = (centesimi * 20000n + litriInseriti) / (2n * litriInseriti);
+    const prezzoDecimale = `${prezzoStimato / 1000n}.${String(prezzoStimato % 1000n).padStart(3, '0')}`;
+    const prezzoPrecedente = corrente?.importo === importo && corrente.litri === litri ? corrente.prezzoAlLitro : undefined;
+    const prezzoAlLitro = this.decimale(dati.prezzoAlLitro ?? prezzoPrecedente ?? prezzoDecimale, 16, 3);
+
     return {
       autoId: dati.autoId,
       dataRifornimento: this.data(dati.dataRifornimento),
-      importo: this.decimale(dati.importo, 12, 2),
-      litri: this.decimale(dati.litri, 12, 3),
+      importo,
+      litri,
+      prezzoAlLitro,
       tipoRifornimento,
       kmAttuali,
       distributore: this.testo(dati.distributore, 150),
@@ -219,6 +234,7 @@ export class CarburanteService {
 
   elencoAuto(): Promise<Auto[]> {
     return this.autoRepository.find({
+      where: { utenteId: utenteCorrente() },
       order: {
         nome: 'ASC',
         id: 'ASC',
@@ -229,7 +245,7 @@ export class CarburanteService {
   async trovaAuto(id: number): Promise<Auto> {
     this.validaId(id);
 
-    const auto = await this.autoRepository.findOneBy({ id });
+    const auto = await this.autoRepository.findOneBy({ id, utenteId: utenteCorrente() });
 
     if (!auto) {
       throw new NotFoundException('Auto non trovata');
@@ -240,7 +256,7 @@ export class CarburanteService {
 
   async creaAuto(dati: AutoDto): Promise<Auto> {
     const auto = this.autoRepository.create(
-      this.validaAuto(dati),
+      { ...this.validaAuto(dati), utenteId: utenteCorrente() },
     );
 
     return this.autoRepository.save(auto);
@@ -258,7 +274,7 @@ export class CarburanteService {
     await this.trovaAuto(id);
 
     const totale = await this.rifornimentoRepository.count({
-      where: { autoId: id },
+      where: { autoId: id, utenteId: utenteCorrente() },
     });
 
     if (totale > 0) {
@@ -268,7 +284,7 @@ export class CarburanteService {
     }
 
     try {
-      await this.autoRepository.delete(id);
+      await this.autoRepository.delete({ id, utenteId: utenteCorrente() });
     } catch (errore) {
       if (errore instanceof QueryFailedError) {
         const codice = (
@@ -288,35 +304,22 @@ export class CarburanteService {
 
   // RIFORNIMENTI
 
-  private formattaRifornimento(rifornimento: Rifornimento) {
-    return {
-      ...rifornimento,
-      prezzoAlLitro: (
-        Number(rifornimento.importo) /
-        Number(rifornimento.litri)
-      ).toFixed(3),
-    };
-  }
-
-  async elencoRifornimenti() {
-    const elenco = await this.rifornimentoRepository.find({
+  elencoRifornimenti() {
+    return this.rifornimentoRepository.find({
+      where: { utenteId: utenteCorrente() },
       relations: { auto: true },
       order: {
         dataRifornimento: 'DESC',
         id: 'DESC',
       },
     });
-
-    return elenco.map((rifornimento) =>
-      this.formattaRifornimento(rifornimento),
-    );
   }
 
   async trovaRifornimento(id: number): Promise<Rifornimento> {
     this.validaId(id);
 
     const rifornimento = await this.rifornimentoRepository.findOne({
-      where: { id },
+      where: { id, utenteId: utenteCorrente() },
       relations: { auto: true },
     });
 
@@ -328,14 +331,12 @@ export class CarburanteService {
   }
 
   async dettaglioRifornimento(id: number) {
-    return this.formattaRifornimento(
-      await this.trovaRifornimento(id),
-    );
+    return this.trovaRifornimento(id);
   }
 
   async creaRifornimento(dati: RifornimentoDto) {
     const valori = await this.validaRifornimento(dati);
-    const nuovo = this.rifornimentoRepository.create(valori);
+    const nuovo = this.rifornimentoRepository.create({ ...valori, utenteId: utenteCorrente() });
     const salvato = await this.rifornimentoRepository.save(nuovo);
 
     return this.dettaglioRifornimento(salvato.id);
@@ -346,7 +347,7 @@ export class CarburanteService {
     dati: RifornimentoDto,
   ) {
     const rifornimento = await this.trovaRifornimento(id);
-    const valori = await this.validaRifornimento(dati);
+    const valori = await this.validaRifornimento(dati, rifornimento);
 
     Object.assign(rifornimento, valori);
 
@@ -357,7 +358,7 @@ export class CarburanteService {
 
   async eliminaRifornimento(id: number): Promise<void> {
     await this.trovaRifornimento(id);
-    await this.rifornimentoRepository.delete(id);
+    await this.rifornimentoRepository.delete({ id, utenteId: utenteCorrente() });
   }
 
   // RIEPILOGO
@@ -367,6 +368,7 @@ export class CarburanteService {
       .createQueryBuilder('r')
       .select('COALESCE(SUM(r.importo), 0)', 'totaleSpeso')
       .addSelect('COALESCE(SUM(r.litri), 0)', 'totaleLitri')
+      .where('r.utente_id = :utenteId', { utenteId: utenteCorrente() })
       .getRawOne<{
         totaleSpeso: string;
         totaleLitri: string;

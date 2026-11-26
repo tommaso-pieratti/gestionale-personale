@@ -13,6 +13,9 @@ export type ArchivioCategoria = 'pdf' | 'foto' | 'zip';
 
 @Entity('archivio_cartelle')
 export class ArchivioCartella {
+  @Column({ name: 'utente_id', type: 'int', unsigned: true })
+  utenteId: number;
+
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
   id: string;
 

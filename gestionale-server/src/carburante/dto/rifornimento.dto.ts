@@ -6,6 +6,7 @@ export interface RifornimentoDto {
   dataRifornimento: string;
   importo: number | string;
   litri: number | string;
+  prezzoAlLitro?: number | string;
   tipoRifornimento?: TipoRifornimento | null;
   kmAttuali?: number | null;
   distributore?: string | null;

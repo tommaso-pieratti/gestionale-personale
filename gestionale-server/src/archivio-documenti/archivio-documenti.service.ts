@@ -1,3 +1,7 @@
+import { webSessionHash } from '../identita';
+import { execFile } from 'node:child_process';
+import { unzipSync } from 'fflate';
+import { utenteCorrente } from '../identita';
 
 import {
   BadRequestException,
@@ -13,7 +17,6 @@ import { Repository } from 'typeorm';
 import {
   createCipheriv,
   createDecipheriv,
-  createHash,
   randomBytes,
   scryptSync,
   timingSafeEqual,
@@ -120,6 +123,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
   async login(
     password: string,
     clientId: string,
+    owner: number | null,
   ): Promise<{
     token: string;
     expiresInSeconds: number;
@@ -156,7 +160,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
       !timingSafeEqual(
         candidate,
         this.passwordHash,
-      )
+      ) || owner === null
     ) {
       const count =
         attempts && attempts.until > now
@@ -169,7 +173,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
       });
 
       throw new UnauthorizedException(
-        'Password errata',
+        'ID Telegram o password non validi',
       );
     }
 
@@ -181,7 +185,8 @@ export class ArchivioDocumentiService implements OnModuleInit {
 
     await this.sessions.save(
       this.sessions.create({
-        tokenHash: this.hashToken(token),
+        utenteId: owner,
+        tokenHash: webSessionHash(token),
         scadeIl: new Date(now + SESSION_MS),
         ultimoAccessoIl: new Date(now),
       }),
@@ -193,48 +198,8 @@ export class ArchivioDocumentiService implements OnModuleInit {
     };
   }
 
-  private hashToken(token: string): Buffer {
-    return createHash('sha256')
-      .update(token)
-      .digest();
-  }
-
-  async authorize(token: string): Promise<void> {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
-      throw new UnauthorizedException(
-        'Sessione non valida',
-      );
-    }
-
-    const session = await this.sessions.findOneBy({
-      tokenHash: this.hashToken(token),
-    });
-
-    if (
-      !session ||
-      new Date(session.scadeIl).getTime() <=
-        Date.now()
-    ) {
-      throw new UnauthorizedException(
-        'Sessione scaduta',
-      );
-    }
-
-    session.scadeIl = new Date(
-      Date.now() + SESSION_MS,
-    );
-
-    session.ultimoAccessoIl = new Date();
-
-    await this.sessions.save(session);
-  }
-
   async logout(token: string): Promise<void> {
-    if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
-      await this.sessions.delete({
-        tokenHash: this.hashToken(token),
-      });
-    }
+    await this.sessions.delete({ utenteId: utenteCorrente(), tokenHash: webSessionHash(token) });
   }
 
   // ============================================================
@@ -444,6 +409,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
 
   async listCartelle() {
     const cartelle = await this.folders.find({
+      where: { utenteId: utenteCorrente() },
       order: {
         categoria: 'ASC',
         nome: 'ASC',
@@ -478,6 +444,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
 
     const cartella = await this.folders.save(
       this.folders.create({
+        utenteId: utenteCorrente(),
         nome: validNome,
         categoria: validCategoria,
       }),
@@ -495,6 +462,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
       this.validateNomeCartella(nome);
 
     const cartella = await this.folders.findOneBy({
+      utenteId: utenteCorrente(),
       id: validId,
     });
 
@@ -518,7 +486,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
     const validId = this.validateId(id);
 
     const result =
-      await this.folders.delete(validId);
+      await this.folders.delete({ id: validId, utenteId: utenteCorrente() });
 
     if (!result.affected) {
       throw new NotFoundException(
@@ -538,6 +506,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
     }
 
     const cartella = await this.folders.findOneBy({
+      utenteId: utenteCorrente(),
       id: cartellaId,
     });
 
@@ -562,6 +531,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
 
   async list() {
     const docs = await this.documents.find({
+      where: { utenteId: utenteCorrente() },
       order: {
         creatoIl: 'DESC',
       },
@@ -641,6 +611,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
 
     const doc = await this.documents.save(
       this.documents.create({
+        utenteId: utenteCorrente(),
         nomeOriginale:
           safeName || 'documento',
         mimeType: tipo.mimeType,
@@ -656,6 +627,20 @@ export class ArchivioDocumentiService implements OnModuleInit {
     return this.metadata(doc);
   }
 
+  async rinominaDocumento(id: string, nome: unknown) {
+    const validId = this.validateId(id);
+    if (typeof nome !== 'string' || !nome.trim() || nome.trim().length > 255 ||
+        /[\/\\\x00-\x1f\x7f]/.test(nome) || ['.', '..'].includes(nome.trim())) {
+      throw new BadRequestException('Inserisci un nome di file valido');
+    }
+    const documento = await this.documents.findOneBy({ id: validId, utenteId: utenteCorrente() });
+    if (!documento) {
+      throw new NotFoundException('Documento non trovato');
+    }
+    documento.nomeOriginale = nome.trim();
+    return this.metadata(await this.documents.save(documento));
+  }
+
   async moveDocumento(
     id: string,
     rawCartellaId: unknown,
@@ -667,6 +652,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
 
     const documento =
       await this.documents.findOneBy({
+        utenteId: utenteCorrente(),
         id: validId,
       });
 
@@ -707,6 +693,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
       .where('d.id = :id', {
         id: validId,
       })
+      .andWhere('d.utente_id = :utenteId', { utenteId: utenteCorrente() })
       .getOne();
 
     if (!documento) {
@@ -742,7 +729,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
     const validId = this.validateId(id);
 
     const result =
-      await this.documents.delete(validId);
+      await this.documents.delete({ id: validId, utenteId: utenteCorrente() });
 
     if (!result.affected) {
       throw new NotFoundException(
@@ -755,8 +742,43 @@ export class ArchivioDocumentiService implements OnModuleInit {
   // NUOVO: MINIATURE FOTO
   // ============================================================
 
+  async contenutoZip(id: string, pagina: number) {
+    const { metadata, content } = await this.getFile(id);
+    if (this.categoriaDocumento(metadata.mimeType) !== 'zip') {
+      throw new BadRequestException('Il documento non è un file ZIP.');
+    }
+    const files: string[] = [];
+    let total = 0;
+    const offset = pagina * 100;
+    try {
+      // Legge l'indice senza estrarre o decomprimere le voci.
+      unzipSync(content, { filter: entry => {
+        if (total >= offset && total < offset + 100) files.push(entry.name);
+        total++;
+        return false;
+      } });
+    } catch {
+      throw new BadRequestException('Impossibile leggere l’indice ZIP.');
+    }
+    return { files, total, hasNext: offset + 100 < total };
+  }
+
+  private miniaturaPdf(content: Buffer): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const renderer = execFile(process.env.PDFTOPPM_PATH || 'pdftoppm',
+        ['-f', '1', '-l', '1', '-singlefile', '-scale-to', '480', '-jpeg', '-'],
+        { encoding: 'buffer', timeout: 8000, maxBuffer: 512 * 1024 },
+        (error, output) => error || !output.length
+          ? reject(new BadRequestException('Anteprima PDF non disponibile.'))
+          : resolve(output));
+      renderer.stdin?.on('error', () => {});
+      renderer.stdin?.end(content);
+    });
+  }
+
   async getMiniatura(
     id: string,
+    intera = false,
   ): Promise<Buffer> {
     const validId = this.validateId(id);
 
@@ -764,6 +786,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
     // il contenuto cifrato dal database.
     const documento =
       await this.documents.findOneBy({
+        utenteId: utenteCorrente(),
         id: validId,
       });
 
@@ -771,6 +794,11 @@ export class ArchivioDocumentiService implements OnModuleInit {
       throw new NotFoundException(
         'Documento non trovato',
       );
+    }
+
+    if (documento.mimeType === 'application/pdf') {
+      const { content } = await this.getFile(validId);
+      return this.miniaturaPdf(content);
     }
 
     if (
@@ -795,9 +823,9 @@ export class ArchivioDocumentiService implements OnModuleInit {
       })
         .rotate()
         .resize({
-          width: 480,
-          height: 280,
-          fit: 'cover',
+          width: intera ? 1800 : 480,
+          height: intera ? 1800 : 280,
+          fit: intera ? 'inside' : 'cover',
           position: 'north',
           withoutEnlargement: true,
         })
@@ -928,6 +956,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
         .where('d.id IN (:...ids)', {
           ids,
         })
+        .andWhere('d.utente_id = :utenteId', { utenteId: utenteCorrente() })
         .getMany();
 
     if (documenti.length !== ids.length) {
@@ -946,6 +975,7 @@ export class ArchivioDocumentiService implements OnModuleInit {
     const cartelle =
       await this.folders.find({
         where: {
+          utenteId: utenteCorrente(),
           categoria,
         },
       });

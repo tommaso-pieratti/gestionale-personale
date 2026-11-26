@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   Res,
   UploadedFile,
@@ -52,27 +53,6 @@ export class ArchivioDocumentiController {
   // ============================================================
   // AUTENTICAZIONE
   // ============================================================
-
-  @Post('login')
-  @HttpCode(200)
-  login(
-    @Body() body: { password?: string },
-    @Req() req: Request,
-  ) {
-    return this.service.login(
-      body?.password ?? '',
-      req.ip || 'unknown',
-    );
-  }
-
-  @Post('logout')
-  @HttpCode(204)
-  @UseGuards(ArchivioAuthGuard)
-  async logout(
-    @Headers('authorization') auth: string,
-  ) {
-    await this.service.logout(auth.slice(7));
-  }
 
   // ============================================================
   // CARTELLE
@@ -149,6 +129,12 @@ export class ArchivioDocumentiController {
       file,
       cartellaId,
     );
+  }
+
+  @Patch(':id/nome')
+  @UseGuards(ArchivioAuthGuard)
+  rinominaDocumento(@Param('id') id: string, @Body() body: { nome?: string }) {
+    return this.service.rinominaDocumento(id, body?.nome);
   }
 
   @Patch(':id/cartella')
@@ -289,14 +275,24 @@ export class ArchivioDocumentiController {
   // MINIATURA FOTOGRAFIA
   // ============================================================
 
+  @Get(':id/zip')
+  @UseGuards(ArchivioAuthGuard)
+  contenutoZip(@Param('id') id: string, @Query('page') page = '0') {
+    if (typeof page !== 'string' || !/^[0-9]{1,6}$/.test(page)) {
+      throw new BadRequestException('Pagina ZIP non valida.');
+    }
+    return this.service.contenutoZip(id, Number(page));
+  }
+
   @Get(':id/miniatura')
   @UseGuards(ArchivioAuthGuard)
   async miniatura(
     @Param('id') id: string,
+    @Query('intera') intera: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
     const miniatura =
-      await this.service.getMiniatura(id);
+      await this.service.getMiniatura(id, intera === '1');
 
     res.setHeader(
       'Content-Type',

@@ -1,3 +1,4 @@
+import { utenteCorrente } from '../identita';
 
 import {
   BadRequestException,
@@ -127,6 +128,7 @@ export class FinanzeService {
     const query = manager
       .getRepository(Conto)
       .createQueryBuilder('conto')
+      .where('conto.utente_id = :utenteId', { utenteId: utenteCorrente() })
       .orderBy('conto.id', 'ASC');
 
     if (blocca) {
@@ -195,7 +197,7 @@ export class FinanzeService {
         const movimentiPresenti = await manager.count(
           Movimento,
           {
-            where: { contoId: conto.id },
+            where: { contoId: conto.id, utenteId: conto.utenteId },
           },
         );
 
@@ -245,6 +247,7 @@ export class FinanzeService {
   ) {
     const movimenti = await manager.find(Movimento, {
       where: {
+        utenteId: utenteCorrente(),
         contoId,
         annullatoIl: IsNull(),
       },
@@ -275,7 +278,7 @@ export class FinanzeService {
     const salvadanai = await manager.find(
       Salvadanaio,
       {
-        where: { contoId },
+        where: { contoId, utenteId: utenteCorrente() },
       },
     );
 
@@ -375,6 +378,7 @@ export class FinanzeService {
 
     return this.movimentiRepository.find({
       where: {
+        utenteId: conto.utenteId,
         contoId: conto.id,
       },
       order: {
@@ -394,6 +398,7 @@ export class FinanzeService {
       {
         where: {
           id,
+          utenteId: utenteCorrente(),
           contoId,
         },
       },
@@ -464,6 +469,7 @@ export class FinanzeService {
           Movimento,
           {
             contoId: conto.id,
+            utenteId: conto.utenteId,
             tipo: dto.tipo,
             importo: this.inEuro(importo),
             descrizione,
@@ -634,7 +640,7 @@ export class FinanzeService {
     );
 
     return this.salvadanaiRepository.find({
-      where: { contoId: conto.id },
+      where: { contoId: conto.id, utenteId: conto.utenteId },
       order: { id: 'DESC' },
     });
   }
@@ -647,6 +653,7 @@ export class FinanzeService {
     const salvadanaio =
       await this.salvadanaiRepository.findOneBy({
         id,
+        utenteId: conto.utenteId,
         contoId: conto.id,
       });
 
@@ -659,53 +666,47 @@ export class FinanzeService {
     return salvadanaio;
   }
 
-  async creaSalvadanaio(
-    dto: CreaSalvadanaioDto,
-  ) {
-    const conto = await this.trovaConto(
-      this.dataSource.manager,
-    );
-
-    const obiettivo = this.inCentesimi(
-      dto.obiettivo,
-    );
-
+  private datiSalvadanaio(dto: CreaSalvadanaioDto) {
+    const obiettivo = this.inCentesimi(dto.obiettivo);
     if (obiettivo <= 0n) {
-      throw new BadRequestException(
-        'L’obiettivo deve essere maggiore di zero',
-      );
+      throw new BadRequestException('L’obiettivo deve essere maggiore di zero');
     }
-
     const nome = dto.nome.trim();
-
     if (!nome) {
-      throw new BadRequestException(
-        'Il nome è obbligatorio',
-      );
+      throw new BadRequestException('Il nome è obbligatorio');
     }
-
     if (dto.dataObiettivo) {
-      this.controllaData(
-        dto.dataObiettivo,
-      );
+      this.controllaData(dto.dataObiettivo);
     }
+    return {
+      nome,
+      descrizione: dto.descrizione?.trim() || null,
+      obiettivo: this.inEuro(obiettivo),
+      dataObiettivo: dto.dataObiettivo || null,
+    };
+  }
 
-    const salvadanaio =
-      this.salvadanaiRepository.create({
-        contoId: conto.id,
-        nome,
-        descrizione:
-          dto.descrizione?.trim() || null,
-        obiettivo: this.inEuro(obiettivo),
-        saldo: '0.00',
-        dataObiettivo:
-          dto.dataObiettivo || null,
-        attivo: true,
-      });
+  async creaSalvadanaio(dto: CreaSalvadanaioDto) {
+    const conto = await this.trovaConto(this.dataSource.manager);
+    return this.salvadanaiRepository.save(this.salvadanaiRepository.create({
+      ...this.datiSalvadanaio(dto),
+      utenteId: conto.utenteId,
+      contoId: conto.id,
+      saldo: '0.00',
+      attivo: true,
+    }));
+  }
 
-    return this.salvadanaiRepository.save(
-      salvadanaio,
+  async modificaSalvadanaio(id: number, dto: CreaSalvadanaioDto) {
+    const conto = await this.trovaConto(this.dataSource.manager);
+    const result = await this.salvadanaiRepository.update(
+      { id, utenteId: conto.utenteId, contoId: conto.id },
+      this.datiSalvadanaio(dto),
     );
+    if (!result.affected) {
+      throw new NotFoundException('Salvadanaio non trovato');
+    }
+    return this.getSalvadanaio(id);
   }
 
   async accantona(
@@ -764,6 +765,7 @@ export class FinanzeService {
             'salvadanaio.conto_id = :contoId',
             { contoId: conto.id },
           )
+          .andWhere('salvadanaio.utente_id = :utenteId', { utenteId: conto.utenteId })
           .setLock('pessimistic_write')
           .getOne();
 
@@ -831,6 +833,7 @@ export class FinanzeService {
         const operazione = manager.create(
           OperazioneSalvadanaio,
           {
+            utenteId: conto.utenteId,
             salvadanaioId: salvadanaio.id,
             tipo,
             importo: this.inEuro(importo),
@@ -857,6 +860,7 @@ export class FinanzeService {
 
     return this.operazioniRepository.find({
       where: {
+        utenteId: utenteCorrente(),
         salvadanaioId: id,
       },
       order: {

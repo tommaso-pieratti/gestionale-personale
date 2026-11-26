@@ -12,6 +12,9 @@ import { ArchivioCartella } from './archivio-cartella.entity';
 
 @Entity('archivio_documenti')
 export class ArchivioDocumento {
+  @Column({ name: 'utente_id', type: 'int', unsigned: true })
+  utenteId: number;
+
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
   id: string;
 

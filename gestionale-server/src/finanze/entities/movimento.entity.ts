@@ -14,6 +14,9 @@ export enum TipoMovimento {
 
 @Entity('movimenti')
 export class Movimento {
+  @Column({ name: 'utente_id', type: 'int', unsigned: true })
+  utenteId: number;
+
   @PrimaryGeneratedColumn({
     type: 'int',
     unsigned: true,

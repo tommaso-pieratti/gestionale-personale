@@ -21,6 +21,7 @@ import { ArchivioAuthGuard } from './archivio-auth.guard';
   controllers: [
     ArchivioDocumentiController,
   ],
+  exports: [ArchivioDocumentiService],
   providers: [
     ArchivioDocumentiService,
     ArchivioAuthGuard,

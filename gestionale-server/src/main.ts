@@ -3,12 +3,14 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 
 import { AppModule } from './app.module';
+import { installaIdentita } from './identita';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   // Prefisso globale delle API
   app.setGlobalPrefix('api');
+  installaIdentita(app);
 
   // Consente l'accesso dal Mac e dai dispositivi
   // collegati alla stessa rete Wi-Fi.

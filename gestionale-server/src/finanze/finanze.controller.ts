@@ -110,6 +110,14 @@ export class FinanzeController {
     );
   }
 
+  @Patch('salvadanai/:id')
+  modificaSalvadanaio(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreaSalvadanaioDto,
+  ) {
+    return this.finanzeService.modificaSalvadanaio(id, dto);
+  }
+
   @Post('salvadanai/:id/accantona')
   accantona(
     @Param('id', ParseIntPipe) id: number,
