@@ -24,8 +24,16 @@
   gap: 18px;
   margin-bottom: 28px;
 
-  h1 { color: #082c69; font-size: 28px; margin: 0 0 8px; }
-  p { color: #48658b; font-size: 16px; margin: 0; }
+  h1 {
+    color: #082c69;
+    font-size: 28px;
+    margin: 0 0 8px;
+  }
+  p {
+    color: #48658b;
+    font-size: 16px;
+    margin: 0;
+  }
 }
 
 .lavoro-at-icon {
@@ -47,11 +55,23 @@
   border-radius: 15px;
   box-shadow: 0 4px 14px rgba(0, 78, 180, 0.09);
 
-  h2 { margin: 0 0 12px; color: #082c69; font-size: 22px; }
-  p { margin: 0; color: #385579; line-height: 1.6; }
+  h2 {
+    margin: 0 0 12px;
+    color: #082c69;
+    font-size: 22px;
+  }
+  p {
+    margin: 0;
+    color: #385579;
+    line-height: 1.6;
+  }
 }
 
 @media (max-width: 750px) {
-  .lavoro-at-container { padding: 24px 16px; }
-  .lavoro-at-header { align-items: flex-start; }
+  .lavoro-at-container {
+    padding: 24px 16px;
+  }
+  .lavoro-at-header {
+    align-items: flex-start;
+  }
 }

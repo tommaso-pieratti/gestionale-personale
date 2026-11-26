@@ -1,4 +1,3 @@
-
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -53,59 +52,40 @@ export interface MovimentoPayload {
 }
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class FinanzeApiService {
-  private readonly baseUrl =
-    '/api/finanze';
+  private readonly baseUrl = '/api/finanze';
 
   constructor(private http: HttpClient) {}
 
   getConto(): Observable<Conto> {
-    return this.http.get<Conto>(
-      `${this.baseUrl}/conto`
-    );
+    return this.http.get<Conto>(`${this.baseUrl}/conto`);
   }
 
   getRiepilogo(): Observable<RiepilogoFinanze> {
-    return this.http.get<RiepilogoFinanze>(
-      `${this.baseUrl}/riepilogo`
-    );
+    return this.http.get<RiepilogoFinanze>(`${this.baseUrl}/riepilogo`);
   }
 
   impostaSaldoIniziale(saldoIniziale: string) {
-    return this.http.post(
-      `${this.baseUrl}/conto/saldo-iniziale`,
-      { saldoIniziale }
-    );
+    return this.http.post(`${this.baseUrl}/conto/saldo-iniziale`, {
+      saldoIniziale,
+    });
   }
 
   getMovimenti(): Observable<Movimento[]> {
-    return this.http.get<Movimento[]>(
-      `${this.baseUrl}/movimenti`
-    );
+    return this.http.get<Movimento[]>(`${this.baseUrl}/movimenti`);
   }
 
   creaMovimento(dati: MovimentoPayload) {
-    return this.http.post<Movimento>(
-      `${this.baseUrl}/movimenti`,
-      dati
-    );
+    return this.http.post<Movimento>(`${this.baseUrl}/movimenti`, dati);
   }
 
-  modificaMovimento(
-    id: number,
-    dati: MovimentoPayload
-  ) {
-    return this.http.patch<Movimento>(
-      `${this.baseUrl}/movimenti/${id}`,
-      dati
-    );
+  modificaMovimento(id: number, dati: MovimentoPayload) {
+    return this.http.patch<Movimento>(`${this.baseUrl}/movimenti/${id}`, dati);
   }
 
   annullaMovimento(id: number) {
-    return this.http.delete(
-      `${this.baseUrl}/movimenti/${id}`
-    );
+    return this.http.delete(`${this.baseUrl}/movimenti/${id}`);
   }
 }

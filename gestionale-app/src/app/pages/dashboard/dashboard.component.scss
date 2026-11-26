@@ -1,4 +1,3 @@
-
 .dashboard-container {
   max-width: 1400px;
   margin: 0 auto;
@@ -61,11 +60,7 @@
   align-items: center;
   justify-content: center;
 
-  background: linear-gradient(
-    110deg,
-    #d5e7ff,
-    #e5f1ff
-  );
+  background: linear-gradient(110deg, #d5e7ff, #e5f1ff);
 
   color: #0756cc;
 
@@ -75,11 +70,7 @@
 }
 
 .future-banner {
-  background: linear-gradient(
-    110deg,
-    #e8f3ff,
-    #dcecff
-  );
+  background: linear-gradient(110deg, #e8f3ff, #dcecff);
 }
 
 h2 {

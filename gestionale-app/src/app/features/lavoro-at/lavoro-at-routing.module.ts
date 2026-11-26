@@ -3,9 +3,7 @@ import { RouterModule, Routes } from '@angular/router';
 
 import { LavoroAtHomeComponent } from './pages/lavoro-at-home/lavoro-at-home.component';
 
-const routes: Routes = [
-  { path: '', component: LavoroAtHomeComponent },
-];
+const routes: Routes = [{ path: '', component: LavoroAtHomeComponent }];
 
 @NgModule({
   imports: [RouterModule.forChild(routes)],

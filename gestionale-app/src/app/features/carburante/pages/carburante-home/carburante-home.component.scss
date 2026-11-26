@@ -52,7 +52,9 @@
     font-size: 16px;
     font-weight: 700;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
 
     &:hover:not(.attiva) {
       background: #d8e7ff;
@@ -544,7 +546,6 @@
   }
 }
 
-
 // Navigazione personalizzata: cinque rifornimenti per pagina.
 .paginazione-rifornimenti {
   display: grid;
@@ -563,7 +564,6 @@
   min-width: 0;
 }
 
-
 .paginazione-freccia {
   border: 1px solid #b8d2ff;
   border-radius: 8px;
@@ -575,17 +575,46 @@
   min-height: 38px;
 }
 
-.paginazione-freccia { padding: 8px 12px; }
-.paginazione-freccia:first-child { justify-self: start; }
-.paginazione-freccia:last-child { justify-self: end; }
-.paginazione-freccia:disabled { opacity: 0.4; cursor: not-allowed; }
+.paginazione-freccia {
+  padding: 8px 12px;
+}
+.paginazione-freccia:first-child {
+  justify-self: start;
+}
+.paginazione-freccia:last-child {
+  justify-self: end;
+}
+.paginazione-freccia:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 .paginazione-freccia:not(:disabled):hover,
-.paginazione-pagina { color: #082c69; font-size: 15px; font-weight: 700; text-align: center; }
-.paginazione-contatore { color: #48658b; font-size: 13px; text-align: center; }
+.paginazione-pagina {
+  color: #082c69;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+.paginazione-contatore {
+  color: #48658b;
+  font-size: 13px;
+  text-align: center;
+}
 
 @media (max-width: 560px) {
-  .paginazione-rifornimenti { grid-template-columns: 1fr 1fr; }
-  .paginazione-centro { grid-column: 1 / -1; grid-row: 1; }
-  .paginazione-freccia:first-child { grid-column: 1; grid-row: 2; }
-  .paginazione-freccia:last-child { grid-column: 2; grid-row: 2; }
+  .paginazione-rifornimenti {
+    grid-template-columns: 1fr 1fr;
+  }
+  .paginazione-centro {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .paginazione-freccia:first-child {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .paginazione-freccia:last-child {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }

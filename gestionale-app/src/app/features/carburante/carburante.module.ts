@@ -1,4 +1,3 @@
-
 import { NgModule } from '@angular/core';
 import { CommonModule, registerLocaleData } from '@angular/common';
 import localeIt from '@angular/common/locales/it';
@@ -19,9 +18,7 @@ import { CarburanteHomeComponent } from './pages/carburante-home/carburante-home
 registerLocaleData(localeIt, 'it');
 
 @NgModule({
-  declarations: [
-    CarburanteHomeComponent,
-  ],
+  declarations: [CarburanteHomeComponent],
   imports: [
     CommonModule,
     FormsModule,
