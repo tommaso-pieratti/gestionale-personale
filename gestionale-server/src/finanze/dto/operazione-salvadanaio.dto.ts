@@ -1,10 +1,13 @@
 
 import {
+  IsEnum,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
 } from 'class-validator';
+
+import { TipoOperazioneSalvadanaio } from '../entities/operazione-salvadanaio.entity';
 
 export class OperazioneSalvadanaioDto {
   @IsString()
@@ -17,4 +20,10 @@ export class OperazioneSalvadanaioDto {
   @IsString()
   @MaxLength(500)
   nota?: string;
+}
+
+export class ModificaOperazioneSalvadanaioDto extends OperazioneSalvadanaioDto {
+  @IsOptional()
+  @IsEnum(TipoOperazioneSalvadanaio)
+  tipo?: TipoOperazioneSalvadanaio;
 }

@@ -286,6 +286,7 @@
                   type="button"
                   class="secondary-button"
                   [disabled]="salvataggio"
+                  *ngIf="!movimento.solaLettura"
                   (click)="modificaMovimento(movimento)"
                 >
                   Modifica
@@ -294,6 +295,7 @@
                   type="button"
                   class="secondary-button expense"
                   [disabled]="salvataggio"
+                  *ngIf="!movimento.solaLettura"
                   (click)="annullaMovimento(movimento)"
                 >
                   Annulla
@@ -374,7 +376,7 @@
                     </td>
 
                     <td>
-                      <div class="row-actions">
+                      <div *ngIf="!movimento.solaLettura" class="row-actions">
                         <button
                           type="button"
                           title="Modifica movimento"

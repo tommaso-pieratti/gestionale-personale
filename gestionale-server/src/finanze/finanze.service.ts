@@ -29,7 +29,7 @@ import { ImpostaSaldoInizialeDto } from './dto/imposta-saldo-iniziale.dto';
 import { CreaMovimentoDto } from './dto/crea-movimento.dto';
 import { ModificaMovimentoDto } from './dto/modifica-movimento.dto';
 import { CreaSalvadanaioDto } from './dto/crea-salvadanaio.dto';
-import { OperazioneSalvadanaioDto } from './dto/operazione-salvadanaio.dto';
+import { ModificaOperazioneSalvadanaioDto, OperazioneSalvadanaioDto } from './dto/operazione-salvadanaio.dto';
 
 @Injectable()
 export class FinanzeService {
@@ -371,12 +371,12 @@ export class FinanzeService {
   // MOVIMENTI
   // =====================================================
 
-  async getMovimenti() {
+  async getMovimenti(includiSalvadanai = false) {
     const conto = await this.trovaConto(
       this.dataSource.manager,
     );
 
-    return this.movimentiRepository.find({
+    const movimenti = await this.movimentiRepository.find({
       where: {
         utenteId: conto.utenteId,
         contoId: conto.id,
@@ -386,6 +386,38 @@ export class FinanzeService {
         id: 'DESC',
       },
     });
+    if (!includiSalvadanai) return movimenti;
+
+    const [salvadanai, operazioni] = await Promise.all([
+      this.salvadanaiRepository.find({ where: { utenteId: conto.utenteId, contoId: conto.id } }),
+      this.operazioniRepository.find({ where: { utenteId: conto.utenteId } }),
+    ]);
+    const nomi = new Map(salvadanai.map(salvadanaio => [salvadanaio.id, salvadanaio.nome]));
+    const dataItaliana = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    const trasferimenti = operazioni.filter(operazione => nomi.has(operazione.salvadanaioId)).map(operazione => {
+      const accantonamento = operazione.tipo === TipoOperazioneSalvadanaio.ACCANTONAMENTO;
+      return {
+        id: -operazione.id,
+        contoId: conto.id,
+        tipo: accantonamento ? TipoMovimento.USCITA : TipoMovimento.ENTRATA,
+        importo: operazione.importo,
+        descrizione: `${accantonamento ? 'Accantonamento' : 'Prelievo'} · ${nomi.get(operazione.salvadanaioId)}`,
+        categoria: 'Salvadanaio',
+        dataMovimento: dataItaliana.format(operazione.creatoIl),
+        note: operazione.nota,
+        annullatoIl: null,
+        creatoIl: operazione.creatoIl,
+        aggiornatoIl: operazione.creatoIl,
+        solaLettura: true,
+      };
+    });
+    return [...movimenti, ...trasferimenti].sort((a, b) =>
+      b.dataMovimento.localeCompare(a.dataMovimento) ||
+      b.creatoIl.getTime() - a.creatoIl.getTime() ||
+      Math.abs(b.id) - Math.abs(a.id),
+    );
   }
 
   private async trovaMovimento(
@@ -853,6 +885,51 @@ export class FinanzeService {
         };
       },
     );
+  }
+
+  async aggiornaOperazione(id: number, operazioneId: number, dto?: ModificaOperazioneSalvadanaioDto) {
+    const importo = dto ? this.inCentesimi(dto.importo) : 0n;
+    if (dto && importo <= 0n) {
+      throw new BadRequestException('L’importo deve essere maggiore di zero');
+    }
+
+    return this.dataSource.transaction(async manager => {
+      const conto = await this.trovaConto(manager, true);
+      this.controllaContoConfigurato(conto);
+      const salvadanaio = await manager.findOne(Salvadanaio, {
+        where: { id, contoId: conto.id, utenteId: conto.utenteId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const operazione = await manager.findOne(OperazioneSalvadanaio, {
+        where: { id: operazioneId, salvadanaioId: id, utenteId: conto.utenteId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!salvadanaio || !operazione) throw new NotFoundException('Movimento del salvadanaio non trovato');
+
+      const tipo = dto?.tipo ?? operazione.tipo;
+      const precedente = this.inCentesimi(operazione.importo);
+      const delta = (tipo === TipoOperazioneSalvadanaio.ACCANTONAMENTO ? importo : -importo)
+        - (operazione.tipo === TipoOperazioneSalvadanaio.ACCANTONAMENTO ? precedente : -precedente);
+      const nuovoSaldo = this.inCentesimi(salvadanaio.saldo) + delta;
+      if (nuovoSaldo < 0n) throw new BadRequestException('Saldo del salvadanaio insufficiente');
+      if (delta > 0n && delta > (await this.situazioneFinanziaria(manager, conto)).disponibilitaLibera) {
+        throw new BadRequestException('Disponibilità libera insufficiente');
+      }
+
+      this.controllaLimite(nuovoSaldo);
+      salvadanaio.saldo = this.inEuro(nuovoSaldo);
+      await manager.save(Salvadanaio, salvadanaio);
+      if (!dto) {
+        await manager.remove(OperazioneSalvadanaio, operazione);
+        return { salvadanaio, eliminata: operazioneId };
+      }
+
+      operazione.tipo = tipo;
+      operazione.importo = this.inEuro(importo);
+      operazione.nota = dto.nota === undefined ? operazione.nota : dto.nota?.trim() || null;
+      await manager.save(OperazioneSalvadanaio, operazione);
+      return { salvadanaio, operazione };
+    });
   }
 
   async getOperazioni(id: number) {

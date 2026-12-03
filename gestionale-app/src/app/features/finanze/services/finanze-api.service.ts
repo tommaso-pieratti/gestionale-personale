@@ -29,6 +29,7 @@ export interface RiepilogoFinanze {
 }
 
 export interface Movimento {
+  solaLettura?: boolean;
   id: number;
   contoId: number;
   tipo: TipoMovimento;
@@ -74,7 +75,9 @@ export class FinanzeApiService {
   }
 
   getMovimenti(): Observable<Movimento[]> {
-    return this.http.get<Movimento[]>(`${this.baseUrl}/movimenti`);
+    return this.http.get<Movimento[]>(`${this.baseUrl}/movimenti`, {
+      params: { salvadanai: '1' },
+    });
   }
 
   creaMovimento(dati: MovimentoPayload) {

@@ -13,6 +13,8 @@ const actions: [RegExp, string][] = [
   [/^GET \/api\/finanze\/movimenti$/, 'Consulta movimenti'],
   [/^GET \/api\/finanze\/salvadanai$/, 'Consulta salvadanai'],
   [/^GET \/api\/finanze\/salvadanai\/(\d+)$/, 'Visualizza salvadanaio'],
+  [/^PATCH \/api\/finanze\/salvadanai\/\d+\/operazioni\/(\d+)$/, 'Modifica movimento salvadanaio'],
+  [/^DELETE \/api\/finanze\/salvadanai\/\d+\/operazioni\/(\d+)$/, 'Elimina movimento salvadanaio'],
   [/^GET \/api\/finanze\/salvadanai\/(\d+)\/operazioni$/, 'Consulta storico salvadanaio'],
   [/^GET \/api\/carburante\/riepilogo$/, 'Consulta riepilogo carburante'],
   [/^GET \/api\/carburante\/auto$/, 'Consulta auto'],

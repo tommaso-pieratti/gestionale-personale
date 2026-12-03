@@ -353,7 +353,7 @@ export class FinanzeHomeComponent implements OnInit {
   }
 
   modificaMovimento(movimento: Movimento): void {
-    if (movimento.annullatoIl) {
+    if (movimento.solaLettura || movimento.annullatoIl) {
       return;
     }
 
@@ -448,7 +448,7 @@ export class FinanzeHomeComponent implements OnInit {
   }
 
   annullaMovimento(movimento: Movimento): void {
-    if (movimento.annullatoIl) {
+    if (movimento.solaLettura || movimento.annullatoIl) {
       return;
     }
 

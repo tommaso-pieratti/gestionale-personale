@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 
 import { FinanzeService } from './finanze.service';
@@ -16,7 +17,7 @@ import { ImpostaSaldoInizialeDto } from './dto/imposta-saldo-iniziale.dto';
 import { CreaMovimentoDto } from './dto/crea-movimento.dto';
 import { ModificaMovimentoDto } from './dto/modifica-movimento.dto';
 import { CreaSalvadanaioDto } from './dto/crea-salvadanaio.dto';
-import { OperazioneSalvadanaioDto } from './dto/operazione-salvadanaio.dto';
+import { ModificaOperazioneSalvadanaioDto, OperazioneSalvadanaioDto } from './dto/operazione-salvadanaio.dto';
 
 @Controller('finanze')
 export class FinanzeController {
@@ -52,8 +53,8 @@ export class FinanzeController {
   // =====================================================
 
   @Get('movimenti')
-  getMovimenti() {
-    return this.finanzeService.getMovimenti();
+  getMovimenti(@Query('salvadanai') salvadanai?: string) {
+    return this.finanzeService.getMovimenti(salvadanai === '1');
   }
 
   @Post('movimenti')
@@ -138,6 +139,23 @@ export class FinanzeController {
       id,
       dto,
     );
+  }
+
+  @Patch('salvadanai/:id/operazioni/:operazioneId')
+  modificaOperazione(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('operazioneId', ParseIntPipe) operazioneId: number,
+    @Body() dto: ModificaOperazioneSalvadanaioDto,
+  ) {
+    return this.finanzeService.aggiornaOperazione(id, operazioneId, dto);
+  }
+
+  @Delete('salvadanai/:id/operazioni/:operazioneId')
+  eliminaOperazione(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('operazioneId', ParseIntPipe) operazioneId: number,
+  ) {
+    return this.finanzeService.aggiornaOperazione(id, operazioneId);
   }
 
   @Get('salvadanai/:id/operazioni')
