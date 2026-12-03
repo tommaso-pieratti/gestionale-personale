@@ -9,5 +9,6 @@ export interface RifornimentoDto {
   prezzoAlLitro?: number | string;
   tipoRifornimento?: TipoRifornimento | null;
   kmAttuali?: number | null;
+  benzinaioId?: number | null;
   distributore?: string | null;
 }

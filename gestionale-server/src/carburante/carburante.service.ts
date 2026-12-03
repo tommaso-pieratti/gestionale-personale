@@ -1,3 +1,4 @@
+import { Benzinaio, CARBURANTI } from './entities/benzinaio.entity';
 import { utenteCorrente } from '../identita';
 
 import {
@@ -17,9 +18,15 @@ import {
   TipoRifornimento,
 } from './entities/rifornimento.entity';
 
+const MARCHE_BENZINAI = [
+  'Q8', 'ENI', 'ENILIVE', 'P2Carburanti', 'ESSO', 'ALA',
+  'IP', 'IPlanet', 'Tamoil', 'Retitalia', 'Pad Multienergy', 'San Marco Petroli', 'GNP', 'Beyfin', 'SI',
+];
+
 @Injectable()
 export class CarburanteService {
   constructor(
+    @InjectRepository(Benzinaio) private readonly benzinai: Repository<Benzinaio>,
     @InjectRepository(Auto)
     private readonly autoRepository: Repository<Auto>,
 
@@ -218,6 +225,12 @@ export class CarburanteService {
     const prezzoPrecedente = corrente?.importo === importo && corrente.litri === litri ? corrente.prezzoAlLitro : undefined;
     const prezzoAlLitro = this.decimale(dati.prezzoAlLitro ?? prezzoPrecedente ?? prezzoDecimale, 16, 3);
 
+    const distributore = dati.distributore === undefined
+      ? corrente?.distributore ?? null : this.testo(dati.distributore, 150);
+    const benzinaioId = dati.benzinaioId === undefined
+      ? (corrente?.distributore === distributore ? corrente?.benzinaioId : null)
+      : dati.benzinaioId;
+    const benzinaio = benzinaioId == null ? null : await this.trovaBenzinaio(benzinaioId);
     return {
       autoId: dati.autoId,
       dataRifornimento: this.data(dati.dataRifornimento),
@@ -226,8 +239,69 @@ export class CarburanteService {
       prezzoAlLitro,
       tipoRifornimento,
       kmAttuali,
-      distributore: this.testo(dati.distributore, 150),
+      benzinaioId: benzinaio?.id ?? null,
+      distributore: benzinaio?.nome ?? distributore,
     };
+  }
+
+  marcheBenzinai() {
+    return MARCHE_BENZINAI;
+  }
+
+  elencoBenzinai() {
+    return this.benzinai.find({ where: { utenteId: utenteCorrente() }, order: { nome: 'ASC', id: 'ASC' } });
+  }
+
+  async trovaBenzinaio(id: number) {
+    this.validaId(id);
+    const benzinaio = await this.benzinai.findOneBy({ id, utenteId: utenteCorrente() });
+    if (!benzinaio) throw new NotFoundException('Benzinaio non trovato');
+    return benzinaio;
+  }
+
+  async salvaBenzinaio(dati: Record<string, unknown>, id?: number) {
+    if (!dati || typeof dati !== 'object' || Array.isArray(dati)) throw new BadRequestException('Dati benzinaio non validi');
+    const nome = this.testo(dati.nome, 150);
+    if (!nome) throw new BadRequestException('Inserisci il nome del benzinaio');
+    const prezzi: Benzinaio['prezzi'] = {};
+    for (const carburante of CARBURANTI) {
+      const valore = dati[carburante];
+      if (valore != null && valore !== '') prezzi[carburante] = this.decimale(valore, 8, 3);
+    }
+    return this.benzinai.manager.transaction(async manager => {
+      const repository = manager.getRepository(Benzinaio);
+      const utenteId = utenteCorrente();
+      const benzinaio = id === undefined
+        ? repository.create({ utenteId })
+        : await repository.findOne({ where: { id, utenteId }, lock: { mode: 'pessimistic_write' } });
+      if (!benzinaio) throw new NotFoundException('Benzinaio non trovato');
+
+      const marca = this.testo(dati.marca, 100) ?? '';
+      if (marca && !MARCHE_BENZINAI.includes(marca) && marca !== benzinaio.marca) {
+        throw new BadRequestException('Seleziona una marca dalla lista');
+      }
+
+      const prezziAggiornatiIl = { ...benzinaio.prezziAggiornatiIl };
+      const ora = new Date().toISOString();
+      for (const carburante of CARBURANTI) {
+        if (prezzi[carburante] !== benzinaio.prezzi?.[carburante]) {
+          prezziAggiornatiIl[carburante] = ora;
+        }
+      }
+
+      Object.assign(benzinaio, {
+        nome, prezzi, prezziAggiornatiIl, marca,
+        indirizzo: this.testo(dati.indirizzo, 255) ?? '',
+        luogo: this.testo(dati.luogo, 150) ?? '',
+        citta: this.testo(dati.citta, 150) ?? '',
+      });
+      return repository.save(benzinaio);
+    });
+  }
+
+  async eliminaBenzinaio(id: number) {
+    await this.trovaBenzinaio(id);
+    await this.benzinai.delete({ id, utenteId: utenteCorrente() });
   }
 
   // AUTO

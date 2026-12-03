@@ -12,6 +12,7 @@ import { CarburanteApiService } from '../../services/carburante-api.service';
 
 import {
   Auto,
+  Benzinaio,
   AutoPayload,
   Rifornimento,
   RifornimentoPayload,
@@ -19,7 +20,7 @@ import {
   TipoRifornimento,
 } from '../../models/carburante.models';
 
-type Scheda = 'riepilogo' | 'rifornimenti' | 'auto';
+type Scheda = 'riepilogo' | 'rifornimenti' | 'auto' | 'benzinai';
 
 interface AutoForm {
   nome: string;
@@ -38,6 +39,7 @@ interface RifornimentoForm {
   tipoRifornimento: TipoRifornimento | null;
   kmAttuali: number | null;
   distributore: string;
+  benzinaioId: number | null;
 }
 
 @Component({
@@ -185,6 +187,7 @@ export class CarburanteHomeComponent implements OnInit {
       tipoRifornimento: null,
       kmAttuali: null,
       distributore: '',
+      benzinaioId: null,
     };
   }
 
@@ -259,6 +262,99 @@ export class CarburanteHomeComponent implements OnInit {
     this.notifiche.errore(testo);
   }
 
+  benzinai: Benzinaio[] = [];
+  marcheBenzinai: string[] = [];
+  benzinaio?: Benzinaio;
+  dialogBenzinaio = false;
+  dettaglioBenzinaio?: Benzinaio;
+  dialogDettaglioBenzinaio = false;
+  private readonly formatoAggiornamento = new Intl.DateTimeFormat('it-IT', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Europe/Rome',
+  });
+
+  dataPrezzo(valore?: string): string {
+    return valore ? this.formatoAggiornamento.format(new Date(valore)) : '—';
+  }
+  readonly campiBenzinaio = [
+    { key: 'marca', label: 'Marca', max: 100 },
+    { key: 'nome', label: 'Nome', max: 150 },
+    { key: 'indirizzo', label: 'Indirizzo', max: 255 },
+    { key: 'luogo', label: 'Luogo', max: 150 },
+    { key: 'citta', label: 'Città', max: 150 },
+  ] as const;
+  readonly carburanti = [
+    { key: 'benzina', label: 'Benzina', unita: '€/L' },
+    { key: 'diesel', label: 'Diesel', unita: '€/L' },
+    { key: 'gpl', label: 'GPL', unita: '€/L' },
+    { key: 'metano', label: 'Metano', unita: '€/kg' },
+    { key: 'adblue', label: 'AdBlue', unita: '€/L' },
+  ] as const;
+
+  caricaBenzinai(): void {
+    this.api.getBenzinai().subscribe({
+      next: (rows) => (this.benzinai = rows),
+      error: (error) => this.mostraErrore(error),
+    });
+  }
+
+  apriBenzinaio(row?: Benzinaio): void {
+    this.benzinaio = row
+      ? { ...row, prezzi: { ...row.prezzi } }
+      : {
+          id: 0,
+          nome: '',
+          marca: '',
+          indirizzo: '',
+          luogo: '',
+          citta: '',
+          prezzi: {},
+        };
+    this.dialogBenzinaio = true;
+  }
+
+  salvaBenzinaio(row: Benzinaio): void {
+    if (this.salvataggio || !row.nome.trim()) return;
+    this.salvataggio = true;
+    const { id, ...dati } = row;
+    this.api.salvaBenzinaio(dati, id).subscribe({
+      next: () => {
+        this.salvataggio = false;
+        this.dialogBenzinaio = false;
+        this.caricaBenzinai();
+        this.api.getMarcheBenzinai().subscribe({
+          next: (marche) => (this.marcheBenzinai = marche),
+          error: (error) => this.mostraErrore(error),
+        });
+      },
+      error: (error) => {
+        this.salvataggio = false;
+        this.mostraErrore(error);
+      },
+    });
+  }
+
+  eliminaBenzinaio(row: Benzinaio): void {
+    if (
+      this.salvataggio ||
+      !window.confirm(`Eliminare il benzinaio «${row.nome}»?`)
+    )
+      return;
+    this.salvataggio = true;
+    this.api.eliminaBenzinaio(row.id).subscribe({
+      next: () => {
+        this.salvataggio = false;
+        this.caricaBenzinai();
+        this.caricaRifornimenti();
+      },
+      error: (error) => {
+        this.salvataggio = false;
+        this.mostraErrore(error);
+      },
+    });
+  }
+
   caricaDati(): void {
     this.caricamento = true;
 
@@ -275,6 +371,7 @@ export class CarburanteHomeComponent implements OnInit {
 
     this.caricaAuto();
     this.caricaRifornimenti();
+    this.caricaBenzinai();
   }
 
   caricaAuto(): void {
@@ -555,6 +652,7 @@ export class CarburanteHomeComponent implements OnInit {
       tipoRifornimento: rifornimento.tipoRifornimento,
       kmAttuali: rifornimento.kmAttuali,
       distributore: rifornimento.distributore ?? '',
+      benzinaioId: rifornimento.benzinaioId ?? null,
     };
 
     this.testoDataRifornimento = this.formattaDataIt(
@@ -605,6 +703,7 @@ export class CarburanteHomeComponent implements OnInit {
       prezzoAlLitro: form.prezzoUnitario.toFixed(3),
       tipoRifornimento: form.tipoRifornimento,
       kmAttuali: form.kmAttuali,
+      benzinaioId: form.benzinaioId,
       distributore: this.testoFacoltativo(form.distributore),
     };
 

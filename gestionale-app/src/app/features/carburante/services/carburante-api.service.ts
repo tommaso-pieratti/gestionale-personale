@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import {
   Auto,
+  Benzinaio,
   AutoPayload,
   Rifornimento,
   RifornimentoPayload,
@@ -17,6 +18,27 @@ export class CarburanteApiService {
   private readonly apiUrl = '/api/carburante';
 
   constructor(private readonly http: HttpClient) {}
+
+  getMarcheBenzinai() {
+    return this.http.get<string[]>(`${this.apiUrl}/benzinai/marche`);
+  }
+
+  getBenzinai() {
+    return this.http.get<Benzinaio[]>(`${this.apiUrl}/benzinai`);
+  }
+
+  salvaBenzinaio(dati: Omit<Benzinaio, 'id'>, id?: number) {
+    const { nome, marca, indirizzo, luogo, citta, prezzi } = dati;
+    const url = `${this.apiUrl}/benzinai`;
+    const body = { nome, marca, indirizzo, luogo, citta, ...prezzi };
+    return id
+      ? this.http.put<Benzinaio>(`${url}/${id}`, body)
+      : this.http.post<Benzinaio>(url, body);
+  }
+
+  eliminaBenzinaio(id: number) {
+    return this.http.delete<void>(`${this.apiUrl}/benzinai/${id}`);
+  }
 
   getRiepilogo(): Observable<RiepilogoCarburante> {
     return this.http.get<RiepilogoCarburante>(`${this.apiUrl}/riepilogo`);

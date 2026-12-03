@@ -1,3 +1,4 @@
+import { Benzinaio } from './entities/benzinaio.entity';
 
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -12,6 +13,7 @@ import { CarburanteService } from './carburante.service';
   imports: [
     TypeOrmModule.forFeature([
       Auto,
+      Benzinaio,
       Rifornimento,
     ]),
   ],

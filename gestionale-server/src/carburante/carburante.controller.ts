@@ -29,6 +29,27 @@ export class CarburanteController {
     return this.carburanteService.riepilogo();
   }
 
+  @Get('benzinai')
+  elencoBenzinai() { return this.carburanteService.elencoBenzinai(); }
+
+  @Get('benzinai/marche')
+  marcheBenzinai() { return this.carburanteService.marcheBenzinai(); }
+
+  @Get('benzinai/:id')
+  trovaBenzinaio(@Param('id', ParseIntPipe) id: number) { return this.carburanteService.trovaBenzinaio(id); }
+
+  @Post('benzinai')
+  creaBenzinaio(@Body() dati: Record<string, unknown>) { return this.carburanteService.salvaBenzinaio(dati); }
+
+  @Put('benzinai/:id')
+  modificaBenzinaio(@Param('id', ParseIntPipe) id: number, @Body() dati: Record<string, unknown>) {
+    return this.carburanteService.salvaBenzinaio(dati, id);
+  }
+
+  @Delete('benzinai/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  eliminaBenzinaio(@Param('id', ParseIntPipe) id: number) { return this.carburanteService.eliminaBenzinaio(id); }
+
   // AUTO
 
   @Get('auto')

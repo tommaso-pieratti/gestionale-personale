@@ -5,6 +5,11 @@ import { CarburanteHomeComponent } from './pages/carburante-home/carburante-home
 
 const routes: Routes = [
   {
+    path: 'benzinai',
+    component: CarburanteHomeComponent,
+    data: { scheda: 'benzinai' },
+  },
+  {
     path: '',
     pathMatch: 'full',
     component: CarburanteHomeComponent,

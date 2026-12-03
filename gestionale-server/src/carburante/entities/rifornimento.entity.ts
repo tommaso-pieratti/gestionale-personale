@@ -93,6 +93,9 @@ export class Rifornimento {
   })
   distributore: string | null;
 
+  @Column({ name: 'benzinaio_id', type: 'int', unsigned: true, nullable: true })
+  benzinaioId: number | null;
+
   @CreateDateColumn({
     name: 'creato_il',
     type: 'datetime',

@@ -618,3 +618,51 @@
     grid-row: 2;
   }
 }
+
+:host ::ng-deep .benzinaio-azioni .p-button-warning {
+  background: #facc15;
+  border-color: #eab308;
+  color: #422006;
+
+  &:hover:not(:disabled) {
+    background: #eab308;
+    border-color: #ca8a04;
+    color: #422006;
+  }
+}
+
+.benzinaio-nome {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0758d6;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.benzinaio-dettagli {
+  margin: 0;
+  div {
+    display: grid;
+    grid-template-columns: minmax(84px, 1fr) 2fr;
+    gap: 12px;
+    padding: 8px 0;
+  }
+  dt {
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  small {
+    display: block;
+    color: #48658b;
+  }
+}

@@ -28,7 +28,82 @@
     >
       Auto
     </button>
+    <button
+      type="button"
+      [class.attiva]="scheda === 'benzinai'"
+      (click)="cambiaScheda('benzinai')"
+    >
+      Benzinai
+    </button>
   </div>
+
+  <section *ngIf="scheda === 'benzinai'">
+    <div class="section-header">
+      <h2>Benzinai</h2>
+      <p-button
+        label="Nuovo benzinaio"
+        icon="pi pi-plus"
+        (onClick)="apriBenzinaio()"
+      ></p-button>
+    </div>
+    <p *ngIf="!benzinai.length">Nessun benzinaio registrato.</p>
+    <p-table
+      *ngIf="benzinai.length"
+      [value]="benzinai"
+      responsiveLayout="scroll"
+    >
+      <ng-template pTemplate="header"
+        ><tr>
+          <th *ngFor="let campo of campiBenzinaio">{{ campo.label }}</th>
+          <th>Prezzi</th>
+          <th>Azioni</th>
+        </tr></ng-template
+      >
+      <ng-template pTemplate="body" let-row
+        ><tr>
+          <td *ngFor="let campo of campiBenzinaio">
+            <button
+              *ngIf="campo.key === 'nome'; else datoBenzinaio"
+              type="button"
+              class="benzinaio-nome"
+              (click)="
+                dettaglioBenzinaio = row; dialogDettaglioBenzinaio = true
+              "
+            >
+              {{ row.nome }}
+            </button>
+            <ng-template #datoBenzinaio>{{
+              row[campo.key] || "—"
+            }}</ng-template>
+          </td>
+          <td>
+            <div *ngFor="let fuel of carburanti">
+              <ng-container *ngIf="row.prezzi[fuel.key] as prezzo"
+                >{{ fuel.label }} {{ +prezzo | number: "1.3-3" : "it" }}
+                {{ fuel.unita }}</ng-container
+              >
+            </div>
+          </td>
+          <td>
+            <div class="azioni benzinaio-azioni">
+              <p-button
+                icon="pi pi-pencil"
+                ariaLabel="Modifica benzinaio"
+                styleClass="p-button-warning"
+                (onClick)="apriBenzinaio(row)"
+              ></p-button>
+              <p-button
+                icon="pi pi-trash"
+                ariaLabel="Elimina benzinaio"
+                styleClass="p-button-danger"
+                [disabled]="salvataggio"
+                (onClick)="eliminaBenzinaio(row)"
+              ></p-button>
+            </div>
+          </td></tr
+      ></ng-template>
+    </p-table>
+  </section>
 
   <!-- RIEPILOGO -->
   <section *ngIf="scheda === 'riepilogo'">
@@ -515,7 +590,16 @@
     </div>
 
     <div class="campo">
-      <label for="rif-distributore">Distributore</label>
+      <label for="rif-benzinaio">Benzinaio</label>
+      <select id="rif-benzinaio" [(ngModel)]="formRifornimento.benzinaioId">
+        <option [ngValue]="null">Nessun benzinaio selezionato</option>
+        <option *ngFor="let row of benzinai" [ngValue]="row.id">
+          {{ row.nome }}{{ row.citta ? " · " + row.citta : "" }}
+        </option>
+      </select>
+    </div>
+    <div class="campo" *ngIf="!formRifornimento.benzinaioId">
+      <label for="rif-distributore">Distributore (testo libero)</label>
       <input
         id="rif-distributore"
         pInputText
@@ -594,4 +678,97 @@
       (onClick)="confermaEliminaRifornimento()"
     ></p-button>
   </ng-template>
+</p-dialog>
+
+<p-dialog
+  header="Benzinaio"
+  [(visible)]="dialogBenzinaio"
+  [modal]="true"
+  [style]="{ width: 'min(38rem, 95vw)' }"
+>
+  <form
+    *ngIf="benzinaio as row"
+    (ngSubmit)="salvaBenzinaio(row)"
+    class="form-grid"
+  >
+    <div *ngFor="let campo of campiBenzinaio" class="campo">
+      <label [for]="'benz-' + campo.key">{{ campo.label }}</label>
+      <select
+        *ngIf="campo.key === 'marca'"
+        [id]="'benz-' + campo.key"
+        name="marca"
+        [(ngModel)]="row.marca"
+      >
+        <option value="">Seleziona marca</option>
+        <option
+          *ngIf="row.marca && !marcheBenzinai.includes(row.marca)"
+          [value]="row.marca"
+        >
+          {{ row.marca }}
+        </option>
+        <option *ngFor="let marca of marcheBenzinai" [value]="marca">
+          {{ marca }}
+        </option>
+      </select>
+      <input
+        *ngIf="campo.key !== 'marca'"
+        pInputText
+        [id]="'benz-' + campo.key"
+        [name]="campo.key"
+        [(ngModel)]="row[campo.key]"
+        [maxlength]="campo.max"
+        [required]="campo.key === 'nome'"
+      />
+    </div>
+    <div *ngFor="let fuel of carburanti" class="campo">
+      <label [for]="'benz-prezzo-' + fuel.key"
+        >{{ fuel.label }} ({{ fuel.unita }})</label
+      >
+      <input
+        pInputText
+        [id]="'benz-prezzo-' + fuel.key"
+        [name]="fuel.key"
+        [(ngModel)]="row.prezzi[fuel.key]"
+        inputmode="decimal"
+      />
+    </div>
+    <button
+      pButton
+      type="submit"
+      label="Salva"
+      [disabled]="salvataggio || !row.nome.trim()"
+    ></button>
+  </form>
+</p-dialog>
+
+<p-dialog
+  header="Dettagli benzinaio"
+  [(visible)]="dialogDettaglioBenzinaio"
+  [modal]="true"
+  [style]="{ width: 'min(38rem, 95vw)' }"
+>
+  <ng-container *ngIf="dettaglioBenzinaio as row">
+    <dl class="benzinaio-dettagli">
+      <div *ngFor="let campo of campiBenzinaio">
+        <dt>{{ campo.label }}</dt>
+        <dd>{{ row[campo.key] || "—" }}</dd>
+      </div>
+    </dl>
+    <h3>Prezzi carburante</h3>
+    <dl class="benzinaio-dettagli">
+      <div *ngFor="let fuel of carburanti">
+        <dt>{{ fuel.label }}</dt>
+        <dd>
+          <span *ngIf="row.prezzi[fuel.key] as prezzo; else senzaPrezzo">
+            {{ +prezzo | number: "1.3-3" : "it" }} {{ fuel.unita }}
+          </span>
+          <ng-template #senzaPrezzo>—</ng-template>
+          <small
+            >Ultima modifica:
+            {{ dataPrezzo(row.prezziAggiornatiIl?.[fuel.key]) }}</small
+          >
+        </dd>
+      </div>
+    </dl>
+  </ng-container>
 </p-dialog>
