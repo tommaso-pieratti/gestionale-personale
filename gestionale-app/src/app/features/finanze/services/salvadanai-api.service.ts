@@ -106,6 +106,18 @@ export class SalvadanaiApiService {
     );
   }
 
+  modificaOperazione(
+    id: number,
+    operazioneId: number,
+    importo: string,
+    nota: string,
+  ): Observable<RisultatoOperazioneSalvadanaio> {
+    return this.http.patch<RisultatoOperazioneSalvadanaio>(
+      `${this.baseUrl}/salvadanai/${id}/operazioni/${operazioneId}`,
+      { importo, nota },
+    );
+  }
+
   getOperazioni(id: number): Observable<OperazioneSalvadanaio[]> {
     return this.http.get<OperazioneSalvadanaio[]>(
       `${this.baseUrl}/salvadanai/${id}/operazioni`,

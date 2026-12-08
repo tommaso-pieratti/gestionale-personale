@@ -285,6 +285,7 @@
   <!-- DIALOG ACCANTONAMENTO / PRELIEVO -->
   <p-dialog
     [(visible)]="mostraDialogOperazione"
+    (onHide)="tornaAlloStoricoDopoModifica()"
     [modal]="true"
     [draggable]="false"
     [resizable]="false"
@@ -299,18 +300,20 @@
         <i
           class="pi"
           [ngClass]="
-            tipoOperazione === 'ACCANTONAMENTO'
-              ? 'pi-plus-circle'
-              : 'pi-minus-circle'
+            operazioneInModifica
+              ? 'pi-pencil'
+              : tipoOperazione === 'ACCANTONAMENTO'
+                ? 'pi-plus-circle'
+                : 'pi-minus-circle'
           "
         >
         </i>
 
         <span>
           {{
-            tipoOperazione === "ACCANTONAMENTO"
-              ? "Accantona denaro"
-              : "Preleva denaro"
+            operazioneInModifica
+              ? (tipoOperazione === "ACCANTONAMENTO" ? "Modifica accantonamento" : "Modifica prelievo")
+              : (tipoOperazione === "ACCANTONAMENTO" ? "Accantona denaro" : "Preleva denaro")
           }}
         </span>
       </div>
@@ -391,9 +394,9 @@
           <i class="pi pi-check"></i>
 
           {{
-            tipoOperazione === "ACCANTONAMENTO"
-              ? "Conferma accantonamento"
-              : "Conferma prelievo"
+            operazioneInModifica
+              ? "Salva modifiche"
+              : (tipoOperazione === "ACCANTONAMENTO" ? "Conferma accantonamento" : "Conferma prelievo")
           }}
         </button>
       </div>
@@ -474,15 +477,25 @@
           </p>
         </div>
 
-        <strong
-          class="history-amount"
-          [class.history-deposit]="operazione.tipo === 'ACCANTONAMENTO'"
-          [class.history-withdraw]="operazione.tipo === 'PRELIEVO'"
-        >
-          {{ operazione.tipo === "ACCANTONAMENTO" ? "+" : "−" }}
+        <div class="history-item-actions">
+          <strong
+            class="history-amount"
+            [class.history-deposit]="operazione.tipo === 'ACCANTONAMENTO'"
+            [class.history-withdraw]="operazione.tipo === 'PRELIEVO'"
+          >
+            {{ operazione.tipo === "ACCANTONAMENTO" ? "+" : "−" }}
 
-          {{ formattaEuro(operazione.importo) }}
-        </strong>
+            {{ formattaEuro(operazione.importo) }}
+          </strong>
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="apriModificaOperazione(operazione)"
+          >
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+            Modifica
+          </button>
+        </div>
       </div>
     </div>
 

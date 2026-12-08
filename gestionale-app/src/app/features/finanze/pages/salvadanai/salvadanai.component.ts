@@ -29,6 +29,7 @@ export class SalvadanaiComponent implements OnInit {
   mostraDialogCreazione = false;
   salvadanaioInModifica: number | null = null;
   mostraDialogOperazione = false;
+  operazioneInModifica: OperazioneSalvadanaio | null = null;
   mostraDialogStorico = false;
 
   salvadanaioSelezionato: Salvadanaio | null = null;
@@ -163,6 +164,7 @@ export class SalvadanaiComponent implements OnInit {
   }
 
   apriOperazione(salvadanaio: Salvadanaio, tipo: TipoDialogOperazione): void {
+    this.operazioneInModifica = null;
     this.salvadanaioSelezionato = salvadanaio;
     this.tipoOperazione = tipo;
 
@@ -174,8 +176,26 @@ export class SalvadanaiComponent implements OnInit {
     this.mostraDialogOperazione = true;
   }
 
+  apriModificaOperazione(operazione: OperazioneSalvadanaio): void {
+    this.operazioneInModifica = operazione;
+    this.tipoOperazione = operazione.tipo;
+    this.moduloOperazione = {
+      importo: operazione.importo.replace('.', ','),
+      nota: operazione.nota ?? '',
+    };
+    this.mostraDialogStorico = false;
+    this.mostraDialogOperazione = true;
+  }
+
+  tornaAlloStoricoDopoModifica(): void {
+    if (this.operazioneInModifica) {
+      this.operazioneInModifica = null;
+      this.mostraDialogStorico = true;
+    }
+  }
+
   salvaOperazione(): void {
-    if (!this.salvadanaioSelezionato) {
+    if (this.salvataggio || !this.salvadanaioSelezionato) {
       return;
     }
 
@@ -183,6 +203,31 @@ export class SalvadanaiComponent implements OnInit {
 
     if (!importo || this.inCentesimi(importo) <= 0) {
       this.notificheService.errore('Inserisci un importo maggiore di zero.');
+      return;
+    }
+
+    const id = this.salvadanaioSelezionato.id;
+    const nota = this.moduloOperazione.nota.trim();
+    const modifica = this.operazioneInModifica;
+
+    if (modifica) {
+      this.salvataggio = true;
+      this.salvadanaiApi.modificaOperazione(id, modifica.id, importo, nota).subscribe({
+        next: ({ salvadanaio, operazione }) => {
+          this.salvadanaioSelezionato = salvadanaio;
+          this.operazioni = this.operazioni.map((voce) =>
+            voce.id === operazione.id ? operazione : voce,
+          );
+          this.salvataggio = false;
+          this.mostraDialogOperazione = false;
+          this.notificheService.successo('Operazione aggiornata.');
+          this.caricaDati();
+        },
+        error: (errore) => {
+          this.salvataggio = false;
+          this.mostraErrore(errore);
+        },
+      });
       return;
     }
 
@@ -209,9 +254,6 @@ export class SalvadanaiComponent implements OnInit {
         return;
       }
     }
-
-    const id = this.salvadanaioSelezionato.id;
-    const nota = this.moduloOperazione.nota.trim();
 
     const tipo = this.tipoOperazione;
 
