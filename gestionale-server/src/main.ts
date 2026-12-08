@@ -18,7 +18,7 @@ async function bootstrap() {
     origin: [
       'http://localhost:4200',
       'http://127.0.0.1:4200',
-      'http://192.168.1.13:4200',
+      'http://192.168.1.11:4200',
     ],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   });
@@ -43,7 +43,7 @@ async function bootstrap() {
   );
 
   console.log(
-    `Backend disponibile in Wi-Fi: http://192.168.1.13:${port}/api`,
+    `Backend disponibile in Wi-Fi: http://192.168.1.11:${port}/api`,
   );
 }
 
